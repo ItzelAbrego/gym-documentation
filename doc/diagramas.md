@@ -26,9 +26,9 @@ flowchart TB
     subgraph API["gym-api (Spring Boot 3.2.5)"]
         direction TB
         AC["AuthController<br/>/api/v1/auth/signin · signup"]
-        TP["TokenProvider<br/>(claims: username, user_role,<br/>center_uuid, branch_uuid?, impersonated_by)"]
+        TP["TokenProvider<br/>(claims: username, user_role,<br/>center_uuid, impersonated_by)"]
         FILTER["Filtro JWT / SecurityFilterChain<br/>(extrae centro del token,<br/>valida centro activo)"]
-        SAPI["API superadmin<br/>/api/v1/centers · impersonate · exit-impersonation"]
+        SAPI["API superadmin<br/>/api/center · impersonate · exit-impersonation"]
         SVC["Servicios de operación con scoping<br/>(Member, WorkShift, CheckIn, GymConfig,<br/>rates, sales, inventory, reports)"]
         AUD["AuditService"]
         JOB["Scheduler jobs<br/>(procesan todos los centros activos)"]
@@ -107,7 +107,7 @@ sequenceDiagram
     participant AUD as AuditService → audit_log
     participant C as Operación del centro
 
-    SA->>API: POST /api/v1/centers/{uuid}/impersonate
+    SA->>API: POST /api/center/{uuid}/impersonate
     API->>API: centro activo? actor = SUPERADMIN?
     API->>AUD: IMPERSONATION_START (actor, centro)
     API-->>SA: JWT nuevo { center_uuid, user_role: CENTER_ADMIN, impersonated_by: sa }

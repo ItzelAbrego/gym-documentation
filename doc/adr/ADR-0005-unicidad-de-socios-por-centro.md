@@ -44,6 +44,12 @@ la identidad del socio es **local al centro**, no global.
 > un centro con dos sucursales. Tiene que pasar a teléfono + centro + sucursal, y
 > el check-in resolverlo con el `branch_uuid` del token (ADR-0004 + regla 8 de
 > ADR-0010). **Esto es un cambio de código pendiente**, no sólo de documento.
+>
+> **Actualización (2026-12-01)**: el cambio ya está en `Center-feature-branch`.
+> `MemberRepository.findByCenter_IdAndBranch_IdAndCellPhone` y
+> `MemberService` (`validateDuplicateCellPhoneInBranch`, `checkMemberByCellPhone`)
+> buscan por centro + sucursal. La sucursal sale de la URL
+> `/api/branch/{branchUuid}/...`, no de un claim del token.
 
 1. **Unique keys compuestas por centro**:
    - `UNIQUE (center_id, cell_phone)`

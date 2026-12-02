@@ -3,7 +3,7 @@ id: ST-002
 tipo: story
 titulo: users.center_id nullable y rol CENTER_ADMIN
 grupo: Principal
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-001
 adrs:
@@ -31,7 +31,7 @@ la administración del sistema de la operación de cada centro.
       `STAFF`** (`entity/UserRole.java`), con migración de datos
       (`UPDATE users SET user_role = 'STAFF' WHERE user_role = 'USER'`) — decisión P-06.
 - [ ] **Migración de roles**: los `ADMIN` existentes se **promueven a
-      `CENTER_ADMIN`** (`V202403121694__replace_admin_to_center_admin.sql`) —
+      `CENTER_ADMIN`** (`V202403121704__replace_admin_to_center_admin.sql`) —
       correcto e intencional (decisión N-01/P-12): el `ADMIN` del sistema
       mono-gimnasio era el administrador del gym, que en SaaS es el administrador de
       su centro. `ADMIN` permanece en el enum como rol operativo para usuarios
@@ -64,3 +64,17 @@ la administración del sistema de la operación de cada centro.
 - El endpoint `/api/v1/auth/signup` (POST) es quien crea usuarios
   (`AuthController.java:43-47`); agregar la regla de centro/rol ahí y en
   `AuthService`.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada, con tres diferencias respecto a los criterios.**
+
+- Migraciones: `V202403121700__add_center_id_to_users_table.sql` (`users.center_id` BIGINT NULL + FK), `V202403121676__rename_user_role_to_staff.sql` (`USER` → `STAFF`), `V202403121704__replace_admin_to_center_admin.sql` (los `ADMIN` existentes pasan a `CENTER_ADMIN`; el criterio de arriba cita `V202403121694`, el número real es 1704), `V202403121705` (`users.branch_id`), `V202403121708__add_user_names.sql`.
+- `entity/UserRole`: `SUPERADMIN`, `CENTER_ADMIN`, `ADMIN`, `STAFF`, `REGISTRATION`. Jerarquía de authorities en `User.authoritiesFor`: `CENTER_ADMIN` incluye `ADMIN`, `STAFF` y `REGISTRATION`; `ADMIN` incluye `STAFF` y `REGISTRATION`; `SUPERADMIN` solo se tiene a sí mismo.
+- `config/DefaultAdminInitializer` crea el primer `SUPERADMIN` al arrancar. `service/AuthService.signUp` exige que solo un superadmin cree `SUPERADMIN` y `CENTER_ADMIN`, y valida centro y sucursal por rol. El `username` se valida como correo (`model/SignUpDto`).
+- Diferencia 1: `signUp` exige sucursal también al `ADMIN` (junto con `STAFF` y `REGISTRATION`). El criterio sobre `branch_id` opcional para `ADMIN` (decisión P-13) **no se cumple en el código**.
+- Diferencia 2: no existe la acción `USER_ROLE_CHANGED`. `AuditAction` tiene `USER_CREATED`, `USER_ENABLED` y `USER_DISABLED`. Por confirmar si hay un endpoint de cambio de rol; no se encontró.
+- Diferencia 3: `V202403121707__remove_global_checkin_gym_seed.sql` elimina el usuario global `CHECKIN_GYM` mientras sea el seed sin tocar. Los quioscos se crean por sucursal con `POST /api/v1/auth/signup` (rol `REGISTRATION`).
+- PRs gym#387 y #437, #442, #446, #452 (aislamiento del rol superadmin).
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

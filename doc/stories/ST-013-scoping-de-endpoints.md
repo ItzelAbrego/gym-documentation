@@ -3,7 +3,7 @@ id: ST-013
 tipo: story
 titulo: Scoping multi-tenant de endpoints y servicios
 grupo: Adaptación
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-004
   - ST-010
@@ -55,3 +55,15 @@ otro centro **para** garantizar aislamiento total en la API.
 - Añadir un test de aislamiento mínimo por endpoint clave (smoke: usuario de
   centro A no ve datos de centro B) — mismo nivel de pruebas que hoy tiene el
   proyecto.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada.**
+
+- Todos los controllers operativos cuelgan de `/api/branch/{branchUuid}/...` (`member`, `work-shift`, `check-in`, `rate`, `courtesy`, `sale`, `sales`, `purchase`, `inventory`, `report`, `debit`, `gym-config`, `gym-profile`, `dashboard`, etc.). Fuera de ese prefijo quedan `/api/center`, `/api/branch`, `/api/audit-log`, `/api/v1/auth`, `/api/city`, `/api/neighborhood` y `/api/public/branding`.
+- `service/CenterResolverService.resolveCallerCenter` toma el centro del usuario o de la sesión impersonada. Un superadmin sin impersonar recibe 403 ("No se puede determinar el centro del operador").
+- Los repositorios filtran por `center_id` y `branch_id` (por ejemplo `WorkShiftRepository`).
+- Los jobs de `scheduler/` siguen siendo globales (ver ST-004). No se encontró una comprobación de que el centro del token esté activo (ver ST-006).
+- PRs gym#470 a #514 (por ejemplo #470 socios, #489 y #491 suscripciones y planes, #514 turnos), #554 y #557 (reportes y calendario por centro y sucursal).
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

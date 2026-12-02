@@ -3,7 +3,7 @@ id: ST-011
 tipo: story
 titulo: Frontend, login, guards y menú multi-rol
 grupo: Adaptación
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-010
 adrs:
@@ -43,3 +43,14 @@ me muestre el menú de mi rol **para** trabajar sin ver funciones ajenas.
   del enum de backend (`SUPERADMIN`, `CENTER_ADMIN`, `ADMIN`, `STAFF`,
   `REGISTRATION`) — ojo con el mapeo minúsculas/mayúsculas actual y con el
   renombre `USER`→`STAFF` (P-06) en guardas y menú.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada.**
+
+- `gym-web/src/app/auth/route-access.ts` es la tabla única de acceso por rol (`SUPERADMIN`, `CENTER_ADMIN`, `ADMIN`, `STAFF`, `REGISTRATION`) que usan el router y el menú; `guards/auth.guard.ts`, `guards/superadmin.guard.ts` y `guards/branch.guard.ts` la aplican. La ruta `centers` es solo para `SUPERADMIN` y `branch` solo para `CENTER_ADMIN`.
+- Pruebas: `auth/route-access.spec.ts`, `guards/auth.guard.spec.ts`.
+- Web en Angular 18.2.14 (`gym-web/package.json`).
+- PR gym#466.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

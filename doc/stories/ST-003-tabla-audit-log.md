@@ -3,7 +3,7 @@ id: ST-003
 tipo: story
 titulo: Tabla audit_log y servicio de auditoría
 grupo: Principal
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-001
 adrs:
@@ -43,3 +43,15 @@ hizo qué, cuándo y en qué centro.
 - Retención (decisión M-02): **sin purga en esta fase**; `audit_log` crece
   indefinidamente. Queda agendada una política de retención (p. ej. 24 meses) para
   una fase posterior.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada.**
+
+- Migración `V202403121701__create_audit_log_table.sql`: `audit_log` con `actor_username`, `center_id` BIGINT NULL, `action` VARCHAR(50), `target` TEXT, `created_at`.
+- Clases: `entity/AuditLog`, `entity/AuditAction`, `repository/AuditLogRepository`, `service/AuditLogService.record(...)`, eventos en `audit/` (`CenterAuditEvent`, `UserAuditEvent`, `ImpersonationAuditEvent`) y `controller/AuditLogController` (`GET /api/audit-log`, solo `SUPERADMIN`, con filtros).
+- Acciones existentes: `IMPERSONATION_START`, `IMPERSONATION_END`, `CENTER_CREATED`, `CENTER_DISABLED`, `CENTER_ENABLED`, `USER_CREATED`, `USER_ENABLED`, `USER_DISABLED`. **No existe `USER_ROLE_CHANGED`** (ver ST-002).
+- La vista web para listar el log no existe (ver ST-007).
+- PR gym#388.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

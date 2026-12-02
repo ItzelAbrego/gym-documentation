@@ -115,6 +115,12 @@ si son eliminadas, deben permanecer"), pero ambas se satisfacen a la vez:
    pertenezca al centro y **rechaza** la operación si no se seleccionó ninguna
    (decisión N-10). La sucursal elegida es dato del contexto de la vista, no del
    tenant.
+
+   > **Reconciliado con el código (2026-12-01)**: el token no lleva
+   > `branch_uuid`; todos los controllers operativos reciben la sucursal en la
+   > URL (`/api/branch/{branchUuid}/...`) y el backend valida que pertenezca al
+   > centro. Lo que **no** se valida hoy es que un usuario acotado a una
+   > sucursal use solo la suya (ticket 17tjnm35an4, pendiente).
 9. **Alta de centro** (ST-006) crea además la **sucursal principal** del centro
    y su usuario quiosco. **Migración** (ST-014): se crea la sucursal principal
    del centro migrado y todo `branch_id` histórico apunta a ella.

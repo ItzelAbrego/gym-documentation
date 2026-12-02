@@ -3,7 +3,7 @@ id: ST-001
 tipo: story
 titulo: Tabla centers con id y UUID y su modelo
 grupo: Principal
-estado: pendiente
+estado: implementada
 depende_de: []
 adrs:
   - ADR-0001
@@ -39,3 +39,14 @@ id numérico.
 - Ubicación de migraciones: `classpath:db/migration` y
   `classpath:com/fitroom/gym/db/migration` (`application.yml:25-27`), convención
   `VYYYYMMDDHHmm`.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada.**
+
+- Migración `V202403121699__create_centers_table.sql`: `centers` con `id` BIGINT, `center_uuid` BINARY(16) UNIQUE, `name`, `active`, timestamps. El `id` es BIGINT y no INT como dice el criterio (ya reconciliado con BIGINT en ADR-0002).
+- Clases: `entity/Center`, `repository/CenterRepository`, `service/CenterService` (genera `center_uuid` v4), `controller/CenterController`.
+- Los endpoints reciben y devuelven `center_uuid`, no `id` (`/api/center/{centerUuid}`).
+- PR gym#386.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

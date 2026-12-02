@@ -56,3 +56,12 @@ controlar las excepciones sin bloquear la operación.
   estado pendiente a los filtros y la cola.
 - El centro del turno viene del token (ST-010/ST-013); la comparación con
   `OPERATING_HOURS` es por centro.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: pendiente.** No hay código de esta story.
+
+- No existe `OPERATING_HOURS` ni estados `OPEN_PENDING_APPROVAL` / `CLOSED_PENDING_APPROVAL` en `gym-api/src/main` (búsqueda sin resultados).
+- Lo que sí existe es otra cosa: `controller/ApproverController` (`/api/branch/{branchUuid}/approvers`) lista los aprobadores de la sucursal y `WorkShiftService` sigue exigiendo un revisor con rol `ADMIN` al cerrar el turno. No hay cola de aprobaciones ni horario por centro.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.
