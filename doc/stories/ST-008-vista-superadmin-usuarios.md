@@ -3,7 +3,7 @@ id: ST-008
 tipo: story
 titulo: Vista superadmin de usuarios de todos los centros
 grupo: Superadmin
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-006
   - ST-011
@@ -49,3 +49,14 @@ centros con filtros **para** dar soporte y corregir accesos sin entrar a cada ce
   y visibilidad por rol (superadmin ve todo, `CENTER_ADMIN` solo su centro).
 - `getAuthorities()` de `User.java:53-65` determina qué ve cada rol; la vista
   respeta la jerarquía de ADR-0003.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada.**
+
+- Vista en `gym-web/src/app/material-component/user/` (`user.component.ts`, `user-modal.component`), ruta `user` para `SUPERADMIN`, `CENTER_ADMIN` y `ADMIN` (`auth/route-access.ts`).
+- API: `AuthController` en `/api/v1/auth`: `POST /signup`, `GET /signup` (paginado, con `UserFilterForm`: rol, centro y sucursal por UUID) y `DELETE /signup/{id}/{enabled}`. `AuthService.deactivateUser` impide desactivar `SUPERADMIN`, deja el cambio de estado de `CENTER_ADMIN` solo al superadmin y limita a los demás al propio centro. Registra `USER_CREATED`, `USER_ENABLED` y `USER_DISABLED`.
+- Diferencia: la sucursal es obligatoria para `ADMIN` (ver ST-002).
+- PRs gym#437, #442, #446.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

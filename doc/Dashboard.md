@@ -27,16 +27,20 @@ WHERE length(depende_de) = 0
 SORT id ASC
 ```
 
-### Stories pendientes
+### Stories pendientes o parciales
+
+Valores de `estado`: `pendiente` (sin código), `parcial` (código incompleto),
+`implementada` y `reemplazada` (sustituida por otra decisión).
 
 ```dataview
 TABLE WITHOUT ID
   id AS "ID",
   link(file.path, titulo) AS "Story",
+  estado AS "Estado",
   grupo AS "Grupo",
   choice(length(depende_de) = 0, "—", join(depende_de, ", ")) AS "Depende de"
 FROM "doc/stories"
-WHERE estado = "pendiente"
+WHERE estado = "pendiente" OR estado = "parcial"
 SORT id ASC
 ```
 
@@ -69,7 +73,7 @@ Para añadir estados, grupos o dependencias a las stories, agrega metadatos YAML
 
 ```yaml
 ---
-estado: pendiente
+estado: pendiente # pendiente | parcial | implementada | reemplazada
 grupo: Principal
 depende_de:
   - ST-001

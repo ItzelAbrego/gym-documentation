@@ -3,7 +3,7 @@ id: ST-014
 tipo: story
 titulo: Script de migración de datos a multi-tenant
 grupo: Migración
-estado: pendiente
+estado: reemplazada
 depende_de:
   - ST-001
   - ST-002
@@ -67,3 +67,13 @@ producción la versión SaaS sin perder datos.
   `DefaultAdminInitializer` con credenciales por env al arrancar la app migrada
   (decisión P-03, ST-002). El script sí liga `CHECKIN_GYM` y el admin existente al
   centro migrado.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: reemplazada.** Ya no se hace como script one-shot sobre la instalación existente.
+
+- [ADR-0013](../adr/ADR-0013-instancia-saas-nueva-en-lugar-de-conversion-en-sitio.md) (instancia SaaS nueva) y [ADR-0015](../adr/ADR-0015-migrador-desde-dump-congelado-restaurable-y-verificado.md) (migrador desde dump congelado) sustituyen a ADR-0007.
+- Implementada como `gym-migrator/` (Python). PRs gym#531 (prototipo), #547 y #549 (validación e2e por API y reporte HTML), #575 (importar un gimnasio nuevo sobre el dump vivo, con hallazgos en el reporte). Fit Room ya está migrado a klubyfit con esta herramienta; Fussion se importó en prueba.
+- Los criterios de abajo describen el diseño original y quedan como histórico.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

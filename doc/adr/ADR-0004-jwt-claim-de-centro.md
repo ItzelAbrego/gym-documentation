@@ -30,6 +30,13 @@ de autenticación lo extrae y lo pone a disposición de los endpoints.
      (NULL para `ADMIN`/`CENTER_ADMIN`/`SUPERADMIN` — ver
      [ADR-0010](ADR-0010-sucursales-contabilidad-aislada.md)).
    - `user_role`: nombre del rol (deja de depender de una respuesta separada).
+
+   > **Reconciliado con el código (2026-12-01)**: `TokenProvider` emite
+   > `username`, `user_role`, `center_uuid` e `impersonated_by`. El claim
+   > `branch_uuid` **no existe**: la sucursal se resuelve con el segmento
+   > `/api/branch/{branchUuid}/...` de la URL (`BranchResolverService`), que se
+   > valida contra el centro del usuario. El `branchUuid` asignado al usuario se
+   > devuelve en el cuerpo del signin, no en el token.
 2. El filtro que valida el token resuelve el centro una vez (por `center_uuid`) y lo
    expone como atributo de la petición / argumento de controller / servicio (los
    servicios ya obtienen el usuario del `SecurityContextHolder`; el centro sigue el

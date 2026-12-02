@@ -3,7 +3,7 @@ id: ST-015
 tipo: story
 titulo: Tabla branches y administración de sucursales del centro
 grupo: Principal
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-001
   - ST-002
@@ -34,10 +34,14 @@ sucursales **para** que cada una opere con su propio personal y caja.
       sucursal queda acotado a ella, sin sucursal abarca el centro); NULL para
       `CENTER_ADMIN`/`SUPERADMIN`. Validación en `AuthService.signUp` (reglas por
       rol).
-- [ ] Endpoints bajo `/api/v1/branches` (dentro del centro del token):
-      `GET` lista, `POST` crear, `PUT` editar nombre, `DELETE` = desactivar.
-      Accesibles para `CENTER_ADMIN` (y `ADMIN` si aplica); superadmin solo
-      impersonando.
+- [ ] Endpoints bajo `/api/branch` (dentro del centro del token):
+      `GET` lista, `POST` crear, `PUT /{branchUuid}` editar nombre,
+      `PATCH /{branchUuid}` activar/desactivar (no hay `DELETE`). Accesibles
+      para `CENTER_ADMIN`; superadmin solo impersonando (`GET /search` también
+      admite `SUPERADMIN`).
+      > **Reconciliado con el código (2026-12-01)**: este criterio decía
+      > `/api/v1/branches` con `DELETE`. El código usa `/api/branch`
+      > (`BranchController`) y la desactivación es un `PATCH`.
 - [ ] Vista de Sucursales en el módulo centro (visible para `CENTER_ADMIN`):
       tabla con nombre, UUID, usuarios asignados, activa; alta/edición y
       desactivación con confirmación. La edición incluye el **perfil de la
@@ -59,3 +63,17 @@ sucursales **para** que cada una opere con su propio personal y caja.
   del centro (selector de sucursal), disponible también para `ADMIN` (decisión
   P-13): un `ADMIN` puede quedar acotado a una sucursal o sin sucursal (ámbito
   centro); `CENTER_ADMIN` siempre sin sucursal.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada, con rutas distintas a las de los criterios.**
+
+- Migración `V202403121705__create_branches_and_add_branch_id.sql`: `branches` con `id` BIGINT, `branch_uuid` BINARY(16) UNIQUE, `center_id` NOT NULL, `name`, `active`, timestamps y `UNIQUE (id, center_id)` para las FK compuestas.
+- Clases: `entity/Branch`, `repository/BranchRepository`, `service/BranchService`, `controller/BranchController`, `service/BranchResolverService`.
+- Rutas reales (`/api/branch`, no `/api/v1/branches`): `POST /api/branch` crear (`CENTER_ADMIN`), `GET /api/branch` listar (`CENTER_ADMIN`), `GET /api/branch/search` (`SUPERADMIN`, `CENTER_ADMIN`), `PUT /api/branch/{branchUuid}` editar y `PATCH /api/branch/{branchUuid}` activar/desactivar. **No hay `DELETE`**: la desactivación es un `PATCH` con `active`, y el servicio no deja desactivar la última sucursal activa del centro.
+- Vista web: `gym-web/src/app/material-component/branch/` (ruta `branch`, solo `CENTER_ADMIN`). El logo por sucursal está en `controller/BranchLogoController`.
+- Diferencia: `CenterService.create` no crea la sucursal principal ni el quiosco; el `CENTER_ADMIN` crea las sucursales después (ver ST-006).
+- Por confirmar: que `gym_profile` se edite desde la vista de sucursales. `GymProfileController` sigue en `/api/branch/{branchUuid}/gym-profile` y la columna `gym_profile.branch_id` existe (V705).
+- PRs gym#517, #519, #524, #529, #534.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

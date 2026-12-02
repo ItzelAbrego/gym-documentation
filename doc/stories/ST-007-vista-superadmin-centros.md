@@ -3,7 +3,7 @@ id: ST-007
 tipo: story
 titulo: Vista superadmin de centros
 grupo: Superadmin
-estado: pendiente
+estado: parcial
 depende_de:
   - ST-006
   - ST-011
@@ -28,7 +28,7 @@ adrs:
       de `gym-web`): nombre, UUID (corto/copiado), activo, socios, usuarios,
       fecha de alta.
 - [ ] Alta de centro: formulario con datos del centro + datos del `CENTER_ADMIN`
-      inicial (username, nombre, password) — llama a `POST /api/v1/centers`.
+      inicial (username, nombre, password) — llama a `POST /api/center`.
 - [ ] Edición de centro (nombre/perfil) y desactivación con confirmación
       (Material dialog, mismo patrón que desactivar usuario).
 - [ ] Acción "Entrar al centro": en esta story queda como **botón
@@ -46,3 +46,14 @@ adrs:
   REGISTRATION.
 - Reutilizar el componente de tabla paginada existente de la app (p. ej. el de
   la vista `user`) para consistencia visual.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: parcial.** Falta la vista de auditoría.
+
+- Implementado: módulo `gym-web/src/app/superadmin/centers/` (`centers.component.ts`, `create-center-modal`), `services/centers.service.ts`, ruta `centers` solo para `SUPERADMIN` (`auth/route-access.ts`, `guards/superadmin.guard.ts`). El alta pide los datos del centro y de su `CENTER_ADMIN`.
+- La acción "Entrar al centro" ya no es un placeholder: la implementó ST-009.
+- **Falta** la vista web de `audit_log`. El endpoint `GET /api/audit-log` existe (ver ST-003), pero no hay componente ni servicio de `gym-web` que lo consuma.
+- PR gym#417.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

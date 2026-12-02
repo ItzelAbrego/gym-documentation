@@ -3,7 +3,7 @@ id: ST-006
 tipo: story
 titulo: API de superadministración de centros
 grupo: Superadmin
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-001
   - ST-002
@@ -25,7 +25,7 @@ desde la API **para** dar de alta nuevos clientes FitRoom sin tocar la base de d
 
 ## Criterios de aceptación
 
-- [ ] Endpoints bajo `/api/v1/centers` accesibles solo con rol `SUPERADMIN`
+- [ ] Endpoints bajo `/api/center` (antes `/api/v1/centers`) accesibles solo con rol `SUPERADMIN`
       (rechaza cualquier token con `center_uuid`, es decir, usuarios de centro).
 - [ ] `POST /centers`: crea centro (nombre, datos de perfil) + obligatoriamente,
       en la misma transacción: la **sucursal principal** del centro (ADR-0010,
@@ -62,3 +62,15 @@ desde la API **para** dar de alta nuevos clientes FitRoom sin tocar la base de d
   servicio de creación.
 - El JWT del superadmin no lleva `center_uuid` (ST-010); este endpoint no
   requiere impersonación.
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada, con un alcance menor que el descrito.**
+
+- `controller/CenterController` en `/api/center` (no `/api/v1/centers`), todo con `hasAuthority(SUPERADMIN)`: `POST` crear, `GET` listar, `GET /search`, `PUT /{centerUuid}` editar, `PATCH /{centerUuid}` activar/desactivar y `POST /{centerUuid}/impersonate`. La desactivación es un `PATCH` con `active`, no un `DELETE`.
+- `CenterService.create` crea el centro y su primer `CENTER_ADMIN`, y registra `CENTER_CREATED`. **No crea la sucursal principal, el usuario quiosco, los socios semilla, `gym_config` ni `gym_profile`**: eso lo hace `BranchService.createBranch` cuando el `CENTER_ADMIN` da de alta cada sucursal (`createInitialGymConfig`, `createInternalMembers`). El usuario quiosco se crea aparte con `POST /api/v1/auth/signup`.
+- El listado incluye conteo de socios (`memberRepository.countByCenter_Id`) y usuarios.
+- El criterio "al desactivar, los tokens del centro dejan de funcionar en el siguiente request" **no se pudo confirmar**: `SecurityFilter` no revisa `centers.active` y no se encontró otra comprobación. Por confirmar.
+- PRs gym#399, #402, #404, #407, #421, #433.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.

@@ -3,7 +3,7 @@ id: ST-005
 tipo: story
 titulo: Unicidad de socios por centro
 grupo: Principal
-estado: pendiente
+estado: implementada
 depende_de:
   - ST-001
   - ST-004
@@ -46,3 +46,15 @@ diferentes puedan tener socios con el mismo contacto.
   ST-006) y quedan insertadas para el centro original en la migración (ST-014).
 - El frontend no cambia en esta story: sigue enviando `cellphone` en el cuerpo; el
   centro viene del token (ST-010).
+
+## Estado de implementación (2026-12-01)
+
+**Estado: implementada y superada por V706.**
+
+- Migración `V202403121703__replace_unique_key_to_cell_phone_and_email_columns.sql` dejó `UNIQUE(center_id, cell_phone)` y `UNIQUE(center_id, email)`. `V202403121706__replace_member_unique_constraints_with_branch.sql` (ST-016) las reemplazó por `uq_members_center_branch_cell_phone` y `uq_members_center_branch_email`, es decir `(center_id, branch_id, ...)`. Ver la reconciliación en ADR-0005.
+- `MemberRepository` tiene `findByCenter_IdAndBranch_IdAndCellPhone`. `findByCenterIdAndCellPhone` y el `findByCellPhone` global siguen en el repositorio, marcados `@deprecated`, y los servicios revisados ya no los llaman.
+- `MemberService` valida duplicados por centro y sucursal (`validateDuplicateCellPhoneInBranch`, `validateDuplicateEmailInBranch`) y `checkMemberByCellPhone` busca con centro y sucursal. La sucursal sale de la URL (`/api/branch/{branchUuid}/...`), no del token.
+- Los socios semilla (`1111111111` "Público en General" y `WALK_IN` "Visita") se crean **por sucursal** en `BranchService.createInternalMembers` al dar de alta la sucursal, no al crear el centro.
+- PR gym#393.
+
+Verificado contra `origin/Center-feature-branch` (`690aad89`, rama que despliega klubyfit). Las rutas son de `gym-api/src/main/java/com/fitroom/gym/`; las migraciones, de `gym-api/src/main/resources/db/migration/`.
