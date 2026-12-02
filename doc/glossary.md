@@ -137,3 +137,23 @@ origen es cuál en el destino. No es un log: un log se puede rotar, esto no, por
 sin él la correspondencia de IDs se pierde para siempre.
 
 First used: 2026-11-11
+
+## plan Kluby Fit
+
+El plan comercial que un `CENTER_ADMIN` contrata **para una sucursal**: Prueba
+(1 mes gratis, llamada *Free* en el ticket), Kluby Pro ($500 MXN al mes) o Vitalicio
+($8,300 MXN, pago único). Se cobra por sucursal y se asigna a la
+sucursal, no al centro. No confundir con los "planes" de membresía que un gimnasio
+vende a sus socios (`rates`, `subscriptions`, P-08); aquellos son ingreso del gimnasio
+y este es ingreso de Kluby.
+
+First used: 2026-12-02
+
+## sucursal exenta
+
+Sucursal marcada con `branches.billing_exempt = TRUE`. No se puede incluir en un pago
+ni genera cargos. Hoy son las sucursales de los dos gimnasios existentes (Fit Room y
+Fussion). Es un dato de base de datos, no un filtro de la interfaz. No confundir con
+una sucursal inactiva (`active = false`), que se desactiva por operación.
+
+First used: 2026-12-02

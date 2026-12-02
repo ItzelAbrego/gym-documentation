@@ -494,6 +494,222 @@ dirección del gimnasio cada día y notaría mal al día siguiente.
 
 ---
 
+> **Cómo leer P-18 a P-25.** Son las preguntas del cobro de planes Kluby Fit
+> ([ADR-0016](./adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md)). Cada una
+> trae la **propuesta del equipo técnico** y, aparte, las **preguntas para negocio**:
+> quien defina el modelo comercial debe responderlas antes de implementar. Ninguna
+> propuesta es una decisión cerrada.
+
+### P-18 — ¿Qué incluye cada plan y qué pasa con una sucursal sin plan?
+
+**Estado**: ◐ **parcial** — ADR-0016. Lo que incluye cada plan ya está definido; falta
+qué pasa con una sucursal sin plan.
+
+**Ya definido** (sección "Planes y precios" de klubyfit.com, que es la fuente de
+verdad comercial; `gym-landing/src/components/Plans.astro` la replica):
+
+| | Prueba | Kluby Pro | Vitalicio |
+| --- | --- | --- | --- |
+| Precio | Gratis, 1 mes | $500 MXN al mes por sucursal | $8,300 MXN, pago único por sucursal |
+| Sucursales | 1 | Varias, con centralización | 1 |
+| Dispositivos | 1 | Hasta 4 por sucursal | 1 |
+| Asistencia | Por número de socio | Número de socio y huella dactilar | Número de socio y huella dactilar |
+| Actualizaciones y soporte | No aplica | Actualizaciones, mantenimiento, soporte y respaldo automático | Versión fija, sin actualizaciones ni soporte |
+| Mantenimiento | No aplica | Incluido | Opcional, +$1,500 MXN al año |
+| Al terminar | Pasa a Kluby Pro ($500 por sucursal) | Renueva cada mes | No vence |
+
+La huella dactilar es compatible con lectores Digital Persona; el lector **no está
+incluido** y se compra aparte. Quien necesite más de un dispositivo o sucursal con
+Vitalicio debe pasar a Kluby Pro.
+
+**Qué falta**: ADR-0009 dice que todo centro opera con todas las funcionalidades.
+Con cobro por sucursal hay que decidir qué pasa con una sucursal **sin plan vigente**
+(Prueba vencida, cobro fallido o cancelada). Además, los límites de dispositivos
+(1, 4 y 1) no tienen **ningún modelo ni enforcement** en el sistema: hoy no existe una
+entidad "dispositivo" por sucursal.
+
+**Preguntas para negocio**:
+
+1. ¿Una sucursal sin plan queda bloqueada, en solo lectura o con funciones limitadas?
+   (Se conecta con P-21 y P-25.)
+2. ¿Los límites de dispositivos se hacen cumplir en el sistema o son solo
+   comerciales? Si se hacen cumplir, ¿qué cuenta como dispositivo (lector de huella,
+   tablet de quiosco, navegador)?
+3. ¿Un centro puede tener varias sucursales con Vitalicio? El precio es "por
+   sucursal", pero el texto dice "1 sucursal y 1 dispositivo".
+
+---
+
+### P-20 — Precios, moneda e impuestos
+
+**Estado**: ◐ **supuesto adoptado, por confirmar** — ADR-0016.
+
+**Ya decidido**: la moneda es MXN. Precios publicados: $500 al mes por sucursal
+(Kluby Pro) y $8,300 por sucursal (Vitalicio).
+
+> **Nota (supuesto del equipo)**: se **asume que los precios publicados ya incluyen
+> IVA (16%)**. El diseño se apoya en eso: el monto que se cobra y se guarda es el
+> publicado, y el IVA es un desglose informativo. Si resulta que el IVA se suma
+> aparte, cambian el total cobrado, el resumen del pedido y el margen. Hay que
+> confirmarlo con quien fije los precios antes de salir a producción.
+
+Desglose bajo ese supuesto: Kluby Pro $500.00 = $431.03 + $68.97 de IVA; Vitalicio
+$8,300.00 = $7,155.17 + $1,144.83 de IVA; mantenimiento $1,500.00 = $1,293.10 +
+$206.90 de IVA.
+
+**Preguntas para negocio**:
+
+1. ¿Confirman que los precios incluyen IVA?
+2. ¿Hay descuento por volumen al pagar varias sucursales? (Hoy el precio es lineal.)
+3. ¿Los precios cambian con el tiempo? Si hay aumentos, ¿se respetan los precios a
+   quienes ya contrataron?
+
+---
+
+### P-21 — Cobro fallido, cancelación, reembolsos y prorrateo de Kluby Pro
+
+**Estado**: ☐ **abierta, con opciones y propuesta** — ADR-0016.
+
+Stripe gestiona los reintentos (Smart Retries, configurables) y los correos de pago
+fallido; lo que hay que decidir es la **política**.
+
+**1. Cobro mensual fallido**
+
+| Opción | Qué ocurre |
+| --- | --- |
+| **F1. Gracia corta, luego bloqueo de la sucursal** | La sucursal sigue operando mientras Stripe reintenta, hasta N días. Si se agotan los reintentos, la sucursal queda sin plan (`CANCELED`) y se bloquea su acceso; el `CENTER_ADMIN` conserva acceso para pagar. |
+| **F2. Gracia larga y modo restringido** | Igual que F1, pero tras la gracia pasa un periodo en solo lectura antes del bloqueo. |
+| **F3. Sin bloqueo** | Solo avisos; se retiran las actualizaciones y el soporte. La sucursal sigue operando. |
+
+*Propuesta*: **F1 con 7 días de gracia** (valor a confirmar), avisos por correo al
+`CENTER_ADMIN` desde el primer fallo y un aviso dentro del sistema. Es la opción más
+simple de operar y coincide con la consecuencia B1 de la Prueba (P-25).
+
+**2. Cancelación de Kluby Pro**
+
+| Opción | Qué ocurre |
+| --- | --- |
+| **C1. Al final del periodo pagado** | La sucursal conserva el plan hasta el fin del mes ya pagado. Sin reembolso. |
+| **C2. Inmediata con reembolso prorrateado** | Se corta el acceso y se devuelve la parte no usada. |
+
+*Propuesta*: **C1**. Evita reembolsos parciales y es el comportamiento estándar de
+una suscripción mensual.
+
+**3. Reembolsos**
+
+| Opción | Qué ocurre |
+| --- | --- |
+| **R1. Solo por error** | Se reembolsa un cobro duplicado o erróneo. Nada más. |
+| **R2. Ventana de arrepentimiento** | Reembolso completo del primer cobro dentro de N días. |
+
+*Propuesta*: **R1 para Kluby Pro**; **R2 para Vitalicio** por ser un pago grande y
+único (N a definir). Cada reembolso lo hace un `SUPERADMIN` y queda en `audit_log`.
+
+**4. Prorrateo al agregar una sucursal a mitad de mes**
+
+| Opción | Qué ocurre |
+| --- | --- |
+| **P1. Prorratear al ciclo común** | Se cobra la fracción del mes que falta y todas las sucursales renuevan el mismo día. Una sola suscripción por centro. |
+| **P2. Ciclo propio por sucursal** | Cada sucursal renueva a un mes de su alta. Exige una suscripción de Stripe por sucursal. |
+| **P3. Mes completo y alinear** | La sucursal nueva paga un mes completo y su siguiente cobro se alinea al ciclo común. |
+
+*Propuesta*: **P1**: una sola factura mensual por centro. P2 cumple mejor la idea de
+"cada sucursal con su propia fecha de inicio", pero cambia la decisión 5 del ADR
+(una suscripción por centro) y multiplica los cobros.
+
+**Preguntas para negocio**:
+
+1. ¿Cuántos días de gracia tras un cobro fallido, y qué ve el personal de la sucursal?
+2. ¿La cancelación es al final del periodo (C1) o inmediata?
+3. ¿Qué política de reembolsos aplica a Kluby Pro y a Vitalicio, y en cuántos días?
+4. ¿Prefieren una sola fecha de cobro por centro (P1 o P3) o una por sucursal (P2)?
+
+---
+
+### P-22 — Alta de sucursales nuevas y gimnasios legacy
+
+**Estado**: ☐ **abierta, con propuesta** — ADR-0016.
+
+**Propuesta**:
+
+- **La sucursal nueva nace sin plan vigente.** No se le asigna Prueba de forma
+  automática. El `CENTER_ADMIN` elige Kluby Pro o Vitalicio desde *Upgrade Kluby Fit
+  Plan*. Mientras no haya plan, aplica lo que se decida en P-18.
+- **La Prueba se ofrece una sola vez por centro**, para su primera sucursal (la
+  principal que crea el alta del centro). Si se diera una Prueba por sucursal, un
+  centro podría encadenar pruebas creando sucursales nuevas. Ver también P-24.
+- **Sucursales exentas**: solo las de Fit Room y Fussion, marcadas con
+  `billing_exempt` en la migración. La marca es **permanente** y solo la cambia un
+  `SUPERADMIN`, con registro en `audit_log`.
+- **Una sucursal nueva de un centro exento no es exenta** por defecto: la exención es
+  por sucursal, no por centro. Si el negocio quiere que los centros históricos sigan
+  sin pagar sus sucursales nuevas, un `SUPERADMIN` la marca a mano.
+
+**Preguntas para negocio**:
+
+1. ¿Confirman que solo Fit Room y Fussion son exentos?
+2. ¿La exención es permanente o tiene fecha de fin?
+3. ¿Las sucursales que esos gimnasios abran en el futuro pagan o también son exentas?
+4. ¿La Prueba es una por centro o una por sucursal?
+
+---
+
+### P-24 — Mantenimiento anual del plan Vitalicio y límite de pruebas
+
+**Estado**: ☐ **abierta, con propuesta** — ADR-0016.
+
+El sitio ofrece mantenimiento opcional de $1,500 MXN al año para Vitalicio. El ticket
+no lo cubre.
+
+**Propuesta**:
+
+- **Se puede contratar al comprar Vitalicio o en cualquier momento después**, por
+  sucursal, desde el mismo componente de pago.
+- **Se cobra como suscripción anual de Stripe**, con renovación automática, sobre la
+  tarjeta guardada. Se registra en `branch_plans.maintenance_ends_at`.
+- **Si no se paga, no se bloquea nada.** La sucursal sigue operando con la versión
+  fija que ya tenía; solo deja de recibir actualizaciones y soporte. Es lo que
+  promete el plan ("versión fija").
+- **Pruebas**: una por centro (ver P-22).
+
+**Preguntas para negocio**:
+
+1. ¿Quién decide qué es "mantenimiento" (¿incluye soporte, actualizaciones o ambos)?
+2. ¿Quien deja vencer el mantenimiento puede reactivarlo después? ¿Se cobran los años
+   atrasados?
+3. ¿El mantenimiento se cobra por sucursal o por centro?
+
+---
+
+### P-25 — ¿La Prueba exige tarjeta y qué pasa si termina sin pago?
+
+**Estado**: ☐ **abierta, con propuesta** — ADR-0016. Las opciones están documentadas
+con su comparación en la sección *Opciones para la Prueba* del ADR.
+
+**Opciones**:
+
+- **A**: con tarjeta; Stripe cobra Kluby Pro al terminar el mes. Es lo que dice el
+  ticket y lo que promete el sitio.
+- **B1**: sin tarjeta; si no se paga, se bloquea el acceso de esa sucursal y el
+  `CENTER_ADMIN` conserva acceso para pagar.
+- **B2**: sin tarjeta; si no se paga, se desactiva el centro completo.
+
+**Propuesta**: **A**. Es lo que dicen el ticket y el sitio ("pasa automáticamente"),
+Stripe lo resuelve sin construir un bloqueo propio, y evita el riesgo de dejar sin
+operar a un gimnasio. Si negocio decide no pedir tarjeta, **B1** antes que B2, con 7
+días de gracia y avisos a los 7, 3 y 1 día del vencimiento (valores a confirmar).
+
+**Preguntas para negocio**:
+
+1. ¿Aceptan pedir tarjeta al iniciar la Prueba, sabiendo que reduce los registros?
+2. Si no se pide tarjeta, ¿bloquear solo la sucursal (B1) o el centro (B2)?
+3. ¿Cuántos días de gracia y qué avisos antes del vencimiento?
+4. ¿Cuánto tiempo se conservan los datos de un centro que no pagó antes de poder
+   borrarlos? (Hay una pregunta abierta anterior sobre el borrado tras desactivar.)
+5. El sitio dice "sin compromiso de pago". Si se pide tarjeta, ¿se ajusta ese texto?
+
+---
+
 ## Respuestas resueltas (histórico de esta lista)
 
 | # | Pregunta | Respuesta | Dónde quedó |
@@ -504,6 +720,8 @@ dirección del gimnasio cada día y notaría mal al día siguiente.
 | P-04 | ¿Usuario quiosco por centro nuevo? | **Sí, uno por centro**: el alta de centro crea un usuario de recepción (rol `REGISTRATION`) con username derivado del nombre del centro, único global (p. ej. `CHECKIN_<slug>`); es usuario interno (exento de formato correo). Replica el patrón de `CHECKIN_GYM`. | ST-006 |
 | P-06 | ¿Renombrar rol `USER` → `STAFF`? | **Sí, renombrar** (el doc base lo pide: "Staff (cambiar en código)"). Cambio en enum backend + migración de datos (`UPDATE users`) + ajustes de frontend. | ADR-0003, ST-002, ST-008, ST-011 |
 | P-07 | ¿Planes del SaaS en esta fase? | **Diferido formalmente**: sin tablas `plans`/`center_plans`, sin asignación de plan al crear centro, sin enforcement. Los centros nacen con todas las funcionalidades. El requisito del doc base queda registrado para la fase posterior. | ADR-0009, ST-006 |
+| P-19 | ¿Qué pasarela de pago se usa para cobrar los planes Kluby Fit? | **Stripe** (Payments + Billing, MXN). Se compararon Conekta, Mercado Pago y Openpay; el detalle y las razones de descarte están en el ADR. Decisión propuesta junto con ADR-0016. | ADR-0016 |
+| P-23 | ¿Se necesita factura fiscal (CFDI) por los cobros del SaaS? | **No es un problema por ahora**: Stripe no emite CFDI y el equipo acepta no emitirlo en esta fase. Supuesto a confirmar con contabilidad si un cliente pide factura; en ese caso habría que agregar un proveedor de facturación y capturar RFC y régimen fiscal. | ADR-0016 |
 | P-11 | ¿Cómo se detecta "conexión remota" en turnos? | **Fuera de alcance de esta fase**. La aprobación se dispara solo por horario/desfase (`OPERATING_HOURS`); se quitó el disparador por conexión remota de ADR-0006. | ADR-0006 |
 | S-01 | ¿Se diseñan sucursales ahora? | **Sí**: se incorporaron al diseño (ya no son fase posterior) con requisito de **contabilidad aislada por sucursal**. Reconciliado con la regla del doc base ("financiero no ligado a sucursales"): el dinero lleva `branch_id` para reportes exactos, y las sucursales nunca se borran físicamente, así la historia sobrevive. | ADR-0010 |
 | S-02 | ¿Socios: centro o sucursal? | **Nivel centro**: el socio se registra una vez y entra a cualquier sucursal de su centro; check-ins/ventas se marcan con la sucursal donde ocurrieron. | ADR-0010 |

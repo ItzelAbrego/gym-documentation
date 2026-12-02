@@ -10,7 +10,8 @@
 -- doc/preguntas-y-respuestas.md).
 --
 -- Base: schema.sql (esquema actual consolidado V202403121600-V202403121677)
--- Cambios conforme a ADR-0001 … ADR-0010 (incluye sucursales, ADR-0010).
+-- Cambios conforme a ADR-0001 … ADR-0010 (incluye sucursales, ADR-0010) y
+-- ADR-0016 (cobro de planes con Stripe; todo lo de facturación es [PROVISIONAL]).
 --
 -- Tipos de clave: todas las PK/FK internas (incl. centers.id, branches.id,
 -- center_id, branch_id) son BIGINT, consistentes con el código ya mergeado
@@ -73,10 +74,14 @@ CREATE TABLE centers (
     center_uuid  BINARY(16)   NOT NULL,
     name         VARCHAR(255) NOT NULL,
     active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    -- [PROVISIONAL][NUEVO] ADR-0016: id del Customer de Stripe del centro.
+    -- NULL hasta que el centro contrata o inicia una Prueba con tarjeta.
+    stripe_customer_id VARCHAR(64) NULL,
     created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY ux_centers_uuid (center_uuid)
+    UNIQUE KEY ux_centers_uuid (center_uuid),
+    UNIQUE KEY ux_centers_stripe_customer (stripe_customer_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
@@ -92,6 +97,10 @@ CREATE TABLE branches (
     center_id    BIGINT NOT NULL,
     name         VARCHAR(255) NOT NULL,
     active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    -- [PROVISIONAL][NUEVO] ADR-0016: sucursal exenta de cobro (hoy, las de Fit Room
+    -- y Fussion). Es un dato, no un filtro de UI: el backend rechaza con 409 un
+    -- pago que la incluya. No confundir con `active` (desactivación operativa).
+    billing_exempt BOOLEAN    NOT NULL DEFAULT FALSE,
     created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -154,6 +163,119 @@ CREATE TABLE audit_log (
     CONSTRAINT fk_audit_log_center FOREIGN KEY (center_id) REFERENCES centers(id),
     INDEX idx_audit_log_center_id (center_id),
     INDEX idx_audit_log_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------
+-- [PROVISIONAL][NUEVO] Cobro de planes Kluby Fit (ADR-0016, ST-017).
+-- Pasarela: Stripe. La tarjeta nunca se guarda: solo marca, últimos 4 y
+-- vencimiento. Montos en enteros de la unidad menor (centavos), nunca FLOAT.
+-- Depende de preguntas abiertas P-18, P-20 a P-25: nombres de estado y
+-- columnas pueden cambiar. Todas las tablas llevan center_id y, cuando
+-- aplica, la FK compuesta (branch_id, center_id) -> branches (ADR-0010).
+-- ---------------------------------------------------------------------
+
+-- Método de pago guardado del centro (referencia a Stripe).
+CREATE TABLE payment_methods (
+    id                       BIGINT NOT NULL AUTO_INCREMENT,
+    center_id                BIGINT NOT NULL,
+    stripe_payment_method_id VARCHAR(64) NOT NULL,
+    brand                    VARCHAR(20) NOT NULL,
+    last4                    CHAR(4)     NOT NULL,
+    exp_month                TINYINT UNSIGNED NOT NULL,
+    exp_year                 SMALLINT UNSIGNED NOT NULL,
+    is_default               BOOLEAN     NOT NULL DEFAULT FALSE,
+    created_at               TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY ux_payment_methods_stripe (stripe_payment_method_id),
+    CONSTRAINT fk_payment_methods_center FOREIGN KEY (center_id) REFERENCES centers(id),
+    INDEX idx_payment_methods_center_id (center_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Un pago del centro; puede cubrir varias sucursales (ver items) y un solo plan.
+CREATE TABLE billing_payments (
+    id                   BIGINT NOT NULL AUTO_INCREMENT,
+    payment_uuid         BINARY(16)  NOT NULL,           -- identificador externo
+    center_id            BIGINT NOT NULL,
+    plan                 VARCHAR(20) NOT NULL,           -- PRO | VITALICIO (la Prueba no genera pago)
+    amount               BIGINT      NOT NULL,           -- total en centavos; lo recalcula el backend
+    currency             CHAR(3)     NOT NULL DEFAULT 'MXN',
+    status               VARCHAR(20) NOT NULL,           -- PENDING | SUCCEEDED | FAILED
+    failure_reason       VARCHAR(255) NULL,
+    stripe_payment_intent_id VARCHAR(64) NULL,           -- Vitalicio
+    stripe_invoice_id    VARCHAR(64) NULL,               -- Kluby Pro
+    idempotency_key      VARCHAR(64) NOT NULL,           -- se reenvía a Stripe
+    created_by_user_id   INT NULL,
+    created_at           TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at           TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY ux_billing_payments_uuid (payment_uuid),
+    UNIQUE KEY ux_billing_payments_idempotency (center_id, idempotency_key),
+    CONSTRAINT fk_billing_payments_center FOREIGN KEY (center_id) REFERENCES centers(id),
+    CONSTRAINT fk_billing_payments_user FOREIGN KEY (created_by_user_id) REFERENCES users(id),
+    INDEX idx_billing_payments_center_id (center_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Una fila por sucursal dentro de un pago: así cada sucursal queda registrada
+-- individualmente aunque el cobro sea una sola transacción.
+CREATE TABLE billing_payment_items (
+    id                        BIGINT NOT NULL AUTO_INCREMENT,
+    payment_id                BIGINT NOT NULL,
+    center_id                 BIGINT NOT NULL,
+    branch_id                 BIGINT NOT NULL,
+    plan                      VARCHAR(20) NOT NULL,
+    unit_amount               BIGINT      NOT NULL,      -- precio de la sucursal en centavos
+    stripe_subscription_item_id VARCHAR(64) NULL,        -- solo Kluby Pro
+    period_start              DATE NULL,
+    period_end                DATE NULL,
+    created_at                TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_bpi_payment FOREIGN KEY (payment_id) REFERENCES billing_payments(id),
+    CONSTRAINT fk_bpi_branch_center FOREIGN KEY (branch_id, center_id)
+        REFERENCES branches(id, center_id),
+    INDEX idx_bpi_payment_id (payment_id),
+    INDEX idx_bpi_branch_id (branch_id),
+    INDEX idx_bpi_center_id (center_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Plan vigente (o histórico) de una sucursal. Una sucursal tiene a lo sumo un
+-- registro vigente (TRIAL, ACTIVE o PAST_DUE); los anteriores quedan como historia.
+-- Los centros se derivan de sus sucursales: el centro no tiene plan propio.
+CREATE TABLE branch_plans (
+    id                    BIGINT NOT NULL AUTO_INCREMENT,
+    center_id             BIGINT NOT NULL,
+    branch_id             BIGINT NOT NULL,
+    plan                  VARCHAR(20) NOT NULL,          -- PRUEBA | PRO | VITALICIO
+    status                VARCHAR(20) NOT NULL,          -- TRIAL | ACTIVE | PAST_DUE | EXPIRED | CANCELED
+    started_at            TIMESTAMP   NOT NULL,
+    ends_at               TIMESTAMP   NULL,              -- NULL en Vitalicio
+    trial_ends_at         TIMESTAMP   NULL,              -- solo Prueba
+    payment_item_id       BIGINT      NULL,              -- cargo que activó el plan
+    stripe_subscription_id VARCHAR(64) NULL,             -- Pro y Prueba con tarjeta (opción A)
+    -- P-24 (propuesta): mantenimiento anual opcional de Vitalicio. NULL = sin contratar.
+    maintenance_ends_at   TIMESTAMP   NULL,
+    stripe_maintenance_subscription_id VARCHAR(64) NULL,
+    -- Garantiza una sola fila vigente por sucursal sin índices parciales (MySQL).
+    current_flag          TINYINT GENERATED ALWAYS AS
+        (CASE WHEN status IN ('TRIAL','ACTIVE','PAST_DUE') THEN 1 ELSE NULL END) STORED,
+    created_at            TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at            TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY ux_branch_plans_current (branch_id, current_flag),
+    CONSTRAINT fk_branch_plans_branch_center FOREIGN KEY (branch_id, center_id)
+        REFERENCES branches(id, center_id),
+    CONSTRAINT fk_branch_plans_item FOREIGN KEY (payment_item_id) REFERENCES billing_payment_items(id),
+    INDEX idx_branch_plans_center_id (center_id),
+    INDEX idx_branch_plans_ends_at (status, ends_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Eventos de webhook de Stripe ya recibidos: garantiza procesar cada event.id
+-- una sola vez. Sin center_id porque el centro se resuelve al procesar el evento.
+CREATE TABLE stripe_webhook_events (
+    event_id     VARCHAR(64) NOT NULL,
+    event_type   VARCHAR(80) NOT NULL,
+    received_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMP   NULL,
+    PRIMARY KEY (event_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ---------------------------------------------------------------------
