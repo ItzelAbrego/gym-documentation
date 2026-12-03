@@ -600,6 +600,10 @@ una suscripción mensual.
 | **R1. Solo por error** | Se reembolsa un cobro duplicado o erróneo. Nada más. |
 | **R2. Ventana de arrepentimiento** | Reembolso completo del primer cobro dentro de N días. |
 
+*Costo de reembolsar*: según la guía de costos del equipo (por confirmar con Stripe),
+Stripe no cobra por reembolsar pero tampoco devuelve la comisión original; un
+reembolso total de Vitalicio costaría los $350.09 de comisión con IVA.
+
 *Propuesta*: **R1 para Kluby Pro**; **R2 para Vitalicio** por ser un pago grande y
 único (N a definir). Cada reembolso lo hace un `SUPERADMIN` y queda en `audit_log`.
 

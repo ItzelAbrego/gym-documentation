@@ -85,7 +85,9 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
 ### Seguridad
 
 6. **La tarjeta nunca toca nuestro backend.** El frontend la captura con Stripe
-   Elements y envía solo el `PaymentMethod` id. Se persiste únicamente marca, últimos
+   Elements, dentro de nuestro propio dominio, y envía solo el `PaymentMethod` id. Por
+   eso no hace falta el dominio personalizado de Stripe (opcional y con costo, solo
+   aplica a sus páginas alojadas). Se persiste únicamente marca, últimos
    4 dígitos y vencimiento (`payment_methods`). Ni número ni CVV se guardan ni se
    registran en logs. Esto mantiene a FitRoom en el alcance PCI más bajo (SAQ A).
 7. Las validaciones de formato del formulario (Luhn, vencimiento, CVV) son ayuda de
@@ -145,6 +147,9 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
     cobrado. Si un aumento aplica a quienes ya contrataron queda en P-20.
 21. **Vitalicio**: un centro puede tener varias sucursales con Vitalicio; cada una
     tiene su propio plan y su propio dispositivo (el límite es por sucursal).
+22. **Conciliación**: el backend no calcula las comisiones de Stripe. Lee la
+    `BalanceTransaction` del cargo (`fee` y `fee_details`) y guarda la comisión real y
+    el neto en `billing_payments`, con IVA o recargos internacionales incluidos.
 
 ## Opciones consideradas para la Prueba
 
@@ -213,7 +218,7 @@ confirmarse con cotización formal).
 
 | | Comisión publicada, tarjeta nacional | Suscripciones y tarjeta guardada | Resultado |
 | --- | --- | --- | --- |
-| **Stripe** | [3.6% + MXN 3](https://stripe.com/mx/billing/pricing); Billing suma [0.7% del volumen](https://stripe.com/mx/billing/pricing) | Billing con reintentos y correos de pago fallido; [SetupIntent](https://docs.stripe.com/payments/save-and-reuse?payment-ui=elements) guarda tarjeta sin cargo | **Elegida** |
+| **Stripe** | [3.6% + MXN 3](https://stripe.com/mx/pricing) por cobro con tarjeta nacional, sin cuotas mensuales ni de instalación; Billing suma [0.7% del volumen](https://stripe.com/mx/billing/pricing) | Billing con reintentos y correos de pago fallido; [SetupIntent](https://docs.stripe.com/payments/save-and-reuse?payment-ui=elements) guarda tarjeta sin cargo | **Elegida** |
 | **Conekta** | [Desde 3.4% + $3 + IVA](https://conekta-ui-calculator.netlify.app/) | [Planes por API](https://developers.conekta.com/docs/crea-un-plan) con reintentos configurables | Descartada |
 | **Mercado Pago** | [3.49% + $4 + IVA](https://www.mercadopago.com.mx/ayuda/220) con dinero disponible al momento | [Suscripciones](https://www.mercadopago.com.mx/developers/es/docs/subscriptions/overview) y [cobros con tarjeta guardada](https://www.mercadopago.com.mx/developers/es/docs/automatic-payments/recurring-charges) | Descartada |
 | **Openpay (BBVA)** | Negociable; sin cifra oficial confirmada | [Planes con reintentos](https://documents.openpay.mx/docs/suscriptions.html) | Descartada |
@@ -243,16 +248,36 @@ confirmarse con cotización formal).
 
 ### Costo de Stripe sobre los precios publicados
 
-Con la tarifa pública (3.6% + MXN 3, y 0.7% de Billing en las suscripciones), sin
-IVA sobre la comisión y sin negociar:
+Tarifas de la [página oficial de precios de Stripe México](https://stripe.com/mx/pricing):
+3.6% + MXN 3 por cobro con tarjeta nacional, 0.5% adicional por tarjeta internacional
+y MXN 150 por disputa recibida. Billing suma 0.7% en las suscripciones
+([página de Billing](https://stripe.com/mx/billing/pricing)). **Todas las comisiones
+excluyen el IVA**: se suma el 16% sobre la comisión, no sobre el monto que paga el
+cliente. Cálculo sin descuentos ni negociación, con tarjeta nacional:
 
-| Cobro | Comisión aproximada | Porcentaje del precio |
-| --- | --- | --- |
-| Kluby Pro, $500 al mes | ≈ $24.50 | ≈ 4.9% |
-| Vitalicio, $8,300 | ≈ $301.80 | ≈ 3.6% |
+| Cobro | Comisión | IVA sobre la comisión | Total que descuenta Stripe | Porcentaje del precio | Neto |
+| --- | --- | --- | --- | --- | --- |
+| Kluby Pro, $500 al mes (con Billing) | $24.50 | $3.92 | $28.42 | 5.68% | $471.58 |
+| Vitalicio, $8,300 (pago único) | $301.80 | $48.29 | $350.09 | 4.22% | $7,949.91 |
+| Mantenimiento, $1,500 al año (con Billing) | $67.50 | $10.80 | $78.30 | 5.22% | $1,421.70 |
 
-El margen de Kluby Pro es el que más pesa por la comisión de Billing. Con el cobro de
+Estas cifras reemplazan una primera estimación que no incluía el IVA. Con el cobro de
 varias sucursales en una sola transacción, la parte fija de MXN 3 se paga una vez.
+
+**Billing frente a un motor de cobro propio.** Cobrar con `SetupIntent` y
+`PaymentIntent` fuera de sesión desde un proceso programado propio evita el 0.7% de
+Billing. En una mensualidad de $500 el ahorro es de **$4.06 al mes por sucursal**
+(IVA incluido): $406 al mes con 100 sucursales en Kluby Pro y $4,060 con 1,000. A
+cambio habría que construir y mantener el calendario de cobros, los reintentos, los
+cambios de plan, el prorrateo (P-21), el periodo de prueba de la Prueba y el portal
+para actualizar la tarjeta. Se mantiene Billing; conviene reevaluar si el volumen de
+suscripciones hace que el ahorro supere el costo de construir y mantener ese motor.
+
+Fuentes: tarifas verificadas en la página oficial de Stripe México. El cálculo y la
+comparación con el motor propio salen de la *Guía de costos y arquitectura de Stripe
+para México* del equipo (2026-12-03); lo que esa guía dice y la página oficial no
+confirma (por ejemplo, que los reembolsos no devuelven la comisión) está marcado
+como por confirmar.
 
 ## Decisiones de negocio y propuestas pendientes
 
@@ -294,8 +319,12 @@ Abiertas, con propuesta del equipo técnico en
   endpoint accesible sin JWT.
 - Tablas nuevas con `center_id` y `branch_id`, con la misma FK compuesta
   `(branch_id, center_id)` que usan las tablas operativas.
-- Stripe no emite CFDI. El equipo aceptó no emitirla en esta fase (P-23). Si un
-  cliente la pide, hará falta un proveedor de facturación aparte.
+- Stripe no emite CFDI a los centros. El equipo aceptó no emitirla en esta fase (P-23).
+  Si un cliente la pide, hará falta un proveedor de facturación aparte. No confundir
+  con la factura mensual que, según la guía del equipo (por confirmar), Stripe emite a
+  Kluby por sus propias comisiones.
+- Cada disputa de tarjeta cuesta MXN 150 aunque se gane; conviene responderlas con
+  evidencia y vigilar la tasa de disputas.
 - El prorrateo de Pro al agregar sucursales a mitad de mes se propone como una sola
   suscripción por centro; si el negocio prefiere un ciclo por sucursal, cambia la
   decisión 5 (P-21).

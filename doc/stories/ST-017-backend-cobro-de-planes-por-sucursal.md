@@ -79,6 +79,8 @@ cada una.
       Cancelación al final del periodo pagado. Reembolsos solo por un `SUPERADMIN`,
       con registro en `audit_log`.
 - [ ] Soporta 3D Secure (`requires_action`) en el pago inicial.
+- [ ] Tras `SUCCEEDED`, el backend lee la `BalanceTransaction` del cargo y guarda la
+      comisión real (`stripe_fee`) y el neto (`net_amount`); no calcula comisiones.
 - [ ] Un pago incluye un solo plan; mezclar Pro y Vitalicio responde `400`.
 - [ ] Un centro puede tener varias sucursales con Vitalicio; cada una es un plan
       independiente.

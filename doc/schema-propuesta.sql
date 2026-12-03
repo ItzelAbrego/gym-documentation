@@ -203,6 +203,9 @@ CREATE TABLE billing_payments (
     failure_reason       VARCHAR(255) NULL,
     stripe_payment_intent_id VARCHAR(64) NULL,           -- Vitalicio
     stripe_invoice_id    VARCHAR(64) NULL,               -- Kluby Pro
+    -- Comisión real y neto, leídos de la BalanceTransaction de Stripe (no se calculan).
+    stripe_fee           BIGINT      NULL,               -- centavos, con IVA si Stripe lo reporta
+    net_amount           BIGINT      NULL,               -- centavos
     idempotency_key      VARCHAR(64) NOT NULL,           -- se reenvía a Stripe
     created_by_user_id   INT NULL,
     created_at           TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
