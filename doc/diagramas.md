@@ -153,3 +153,85 @@ Orden de asignación (ADR-0007): `centers` → `branches` (sucursal principal) �
 sucursal principal) → `members` (+ `member_status`, fingerprints) →
 `rates`/artículos → turnos → débitos → suscripciones/cortesías → check-in/out →
 ventas/compras → historiales y tablas de relación.
+
+## 6. Flujo: cobro de un plan Kluby Fit por sucursal (ADR-0016)
+
+Referencias: [ADR-0016](./adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md) ·
+[ST-017](./stories/ST-017-backend-cobro-de-planes-por-sucursal.md) ·
+[ST-018](./stories/ST-018-frontend-upgrade-kluby-fit-plan.md). Diseño propuesto: los
+nombres de estado dependen de las preguntas abiertas P-18 y P-20 a P-25.
+
+### 6.1 Pago de Kluby Pro o Vitalicio para una o varias sucursales
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as CENTER_ADMIN
+    participant W as gym-web<br/>(Upgrade Kluby Fit Plan)
+    participant S as Stripe
+    participant API as gym-api
+    participant DB as Base de datos
+
+    A->>W: Elige plan y marca sucursales
+    W->>API: GET /api/branch (sucursales del centro)
+    API-->>W: Sucursales, con las exentas y las que ya tienen plan marcadas
+    A->>W: Captura tarjeta (Stripe Elements)
+    W->>S: Datos de tarjeta (nunca pasan por gym-api)
+    S-->>W: PaymentMethod id (+ desafío 3D Secure si el banco lo pide)
+    A->>W: Confirmar pago
+    W->>API: POST pago (plan, branch_uuid[], PaymentMethod id, Idempotency-Key)
+    API->>DB: Valida: sucursales del centro del token, no exentas, activas, sin plan vigente
+    alt Alguna sucursal no es válida
+        API-->>W: 409 con la sucursal que falla
+    else Todas válidas
+        API->>API: Recalcula el total (no confía en el del cliente)
+        API->>DB: Inserta billing_payments (PENDING) + items por sucursal
+        API->>S: Crea el cobro (PaymentIntent o suscripción) con la misma Idempotency-Key
+        API-->>W: Pago en PENDING (o requires_action)
+    end
+    S->>API: Webhook firmado (Stripe-Signature)
+    API->>DB: Registra event.id (si ya existía, se ignora)
+    alt Cobro exitoso
+        API->>DB: Pago SUCCEEDED y branch_plans vigente por cada sucursal
+        API->>DB: audit_log
+    else Cobro fallido
+        API->>DB: Pago FAILED con motivo, no se activa ninguna sucursal
+    end
+    W->>API: Consulta el estado del pago
+    API-->>W: SUCCEEDED o FAILED
+    W-->>A: Sucursales activas, o motivo del rechazo
+```
+
+### 6.2 Ciclo de vida del plan de una sucursal
+
+```mermaid
+stateDiagram-v2
+    [*] --> TRIAL: Inicia la Prueba de 1 mes con tarjeta
+    [*] --> ACTIVE: Contratación directa de Kluby Pro o Vitalicio
+    TRIAL --> ACTIVE: Stripe cobra Kluby Pro al terminar el mes
+    TRIAL --> PAST_DUE: Falla el primer cobro
+    ACTIVE --> PAST_DUE: Falla un cobro mensual
+    PAST_DUE --> ACTIVE: Cobro recuperado
+    PAST_DUE --> CANCELED: Se agotan los reintentos
+    ACTIVE --> CANCELED: El admin cancela Kluby Pro
+    CANCELED --> [*]
+```
+
+`CANCELED` deja la sucursal **sin plan vigente**: queda en solo lectura (P-18) y el
+`CENTER_ADMIN` puede contratar de nuevo, lo que crea un `branch_plans` nuevo.
+
+### 6.3 La Prueba (decidida: con tarjeta desde el inicio)
+
+```mermaid
+flowchart TB
+    START["El admin inicia la Prueba de una sucursal"] --> A1["Suscripción Kluby Pro con 30 días de prueba<br/>y pending_setup_intent (sin cargo)"]
+    A1 --> A4["Frontend confirma la tarjeta con Stripe Elements"]
+    A4 --> A0["Sucursal en TRIAL, con aviso antes del primer cobro"]
+    A0 --> A2["Termina el mes: Stripe cobra $500 MXN"]
+    A2 --> A3{"¿Cobro exitoso?"}
+    A3 -- "Sí" --> ACT["Sucursal en Kluby Pro (ACTIVE)"]
+    A3 -- "No" --> PD["PAST_DUE: reintentos de Stripe y luego solo lectura (P-21)"]
+```
+
+Las alternativas sin tarjeta (B1 y B2) se descartaron; quedan en ADR-0016 como
+opciones consideradas.
