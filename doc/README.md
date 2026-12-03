@@ -80,6 +80,7 @@ La columna **Estado** usa `pendiente` (sin código), `parcial`, `implementada` y
 | [ST-016](stories/ST-016-scoping-por-sucursal.md) | `branch_id` + contexto de sucursal; stock por sucursal | Principal | parcial | ST-004, ST-010, ST-015 |
 | [ST-017](stories/ST-017-backend-cobro-de-planes-por-sucursal.md) | Backend de cobro de planes Kluby Fit por sucursal | Planes | pendiente | ST-015, ST-016 |
 | [ST-018](stories/ST-018-frontend-upgrade-kluby-fit-plan.md) | Componente Upgrade Kluby Fit Plan | Planes | pendiente | ST-017 |
+| [ST-019](stories/ST-019-limite-de-dispositivos-por-sucursal.md) | Límite de dispositivos por sucursal según el plan | Planes | pendiente | ST-017 |
 
 ## Orden sugerido de implementación
 
@@ -87,7 +88,7 @@ La columna **Estado** usa `pendiente` (sin código), `parcial`, `implementada` y
 2. **Superadmin**: ST-006 → ST-011 → ST-007 → ST-008 → ST-009
 3. **Adaptación funcional**: ST-012
 4. **Migración** (fase posterior, con datos reales): ST-014
-5. **Planes y cobro** (propuesta, propuestas por confirmar en P-18, P-20 a P-22, P-24 y P-25): ST-017 → ST-018
+5. **Planes y cobro** (propuesta, con P-21, P-22, P-24 y P-26 por confirmar): ST-017 → ST-018 → ST-019
 
 ## Estado del código (2026-12-01)
 

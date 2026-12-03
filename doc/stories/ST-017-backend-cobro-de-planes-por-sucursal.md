@@ -50,32 +50,39 @@ cada una.
       sincroniza con `invoice.paid`, `invoice.payment_failed` y
       `customer.subscription.deleted`.
 - [ ] **Vitalicio**: un solo `PaymentIntent` por sucursal, `ends_at` NULL.
-- [ ] **Plan Prueba** (Free en el ticket), según la opción que cierre P-25:
-  - **Opción A (con tarjeta)**: `SetupIntent` (sin cargo) y suscripción de Kluby Pro
-    con 30 días de prueba. Al terminar, Stripe cobra y la sucursal pasa de `PRUEBA` a
-    `PRO` con `invoice.paid`.
-  - **Opción B (sin tarjeta)**: la Prueba se activa sin pedir tarjeta y guarda su
-    fecha de fin. Al vencer sin plan contratado, la sucursal pasa a `EXPIRED` y se
-    aplica B1 (bloquear el acceso de la sucursal; el `CENTER_ADMIN` conserva acceso
-    para pagar) o B2 (desactivar el centro). Avisos antes del vencimiento y periodo de
-    gracia configurables.
-  - En ambas, la Prueba se ofrece una sola vez por centro, para una sucursal
-    (propuesta de P-22); un segundo intento responde `409`.
-- [ ] Precios de $500 MXN (Pro) y $8,300 MXN (Vitalicio) salen de configuración, no
-      de código; el backend valida el monto contra esa configuración. Los montos
-      incluyen IVA (supuesto de P-20); el desglose es informativo.
+- [ ] **Plan Prueba** (Free en el ticket), **con tarjeta desde el inicio** (decidido en
+      P-25): `SetupIntent` (sin cargo) y suscripción de Kluby Pro con 30 días de
+      prueba. Al terminar, Stripe cobra y la sucursal pasa de `TRIAL` a `ACTIVE` con
+      `invoice.paid`. Si el cobro falla, entra el flujo de cobro fallido.
+  - La Prueba se ofrece una sola vez por centro, para una sucursal (propuesta de
+    P-22); un segundo intento responde `409`.
+  - Aviso al `CENTER_ADMIN` antes del primer cobro (días por definir en P-25).
+- [ ] Los precios salen del catálogo `plan_prices`, no del código: $500 MXN (Pro) y
+      $8,300 MXN (Vitalicio) como precio general, con vigencia y con la posibilidad de
+      un precio especial por centro (P-20). El backend valida el monto contra el
+      catálogo y guarda en `billing_payment_items.unit_amount` el precio contratado.
+      Los montos incluyen IVA (confirmado); el desglose es informativo.
+- [ ] Un `SUPERADMIN` puede crear y cambiar precios del catálogo, con registro en
+      `audit_log`.
 - [ ] Una sucursal nueva nace sin plan vigente (propuesta de P-22).
 - [ ] Solo un `SUPERADMIN` cambia `branches.billing_exempt`, con registro en
       `audit_log`.
 - [ ] *(Propuesta P-24)* Mantenimiento anual opcional de Vitalicio ($1,500 MXN):
       suscripción anual de Stripe; `maintenance_ends_at` indica la vigencia. Si
       vence, la sucursal sigue operando.
+- [ ] **Sucursal sin plan vigente: solo lectura** (decidido en P-18). Toda escritura
+      sobre datos de esa sucursal responde `403` con un mensaje claro; el
+      `CENTER_ADMIN` conserva acceso completo. Alternativa aceptada para la primera
+      entrega: desactivar los usuarios de la sucursal, excepto el `CENTER_ADMIN`.
 - [ ] *(Propuesta P-21)* Cobro mensual fallido: 7 días de gracia con reintentos de
-      Stripe y luego bloqueo de la sucursal; el `CENTER_ADMIN` conserva acceso.
+      Stripe y luego solo lectura; el `CENTER_ADMIN` conserva acceso.
       Cancelación al final del periodo pagado. Reembolsos solo por un `SUPERADMIN`,
       con registro en `audit_log`.
 - [ ] Soporta 3D Secure (`requires_action`) en el pago inicial.
 - [ ] Un pago incluye un solo plan; mezclar Pro y Vitalicio responde `400`.
+- [ ] Un centro puede tener varias sucursales con Vitalicio; cada una es un plan
+      independiente.
+- [ ] El límite de dispositivos de cada plan lo aplica [ST-019](ST-019-limite-de-dispositivos-por-sucursal.md).
 - [ ] Ni número de tarjeta ni CVV se persisten ni aparecen en logs. Solo marca,
       últimos 4 y vencimiento. Las llaves de Stripe salen de variables de entorno.
 - [ ] Solo `CENTER_ADMIN` (o `SUPERADMIN` impersonando). Cada alta, cobro y cambio de
@@ -91,6 +98,7 @@ cada una.
 - Las sucursales exentas deben quedar documentadas como excepción en el esquema
   (comentario en la columna), no solo en esta story.
 - Pasarela decidida en [ADR-0016](../adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md):
-  Stripe. Los criterios marcados como propuesta (P-21, P-22, P-24, P-25) y el supuesto
-  de IVA incluido (P-20) esperan la confirmación de negocio; se puede avanzar con
-  Stripe en modo de prueba. P-23 quedó resuelta: no se emite CFDI por ahora.
+  Stripe. Los criterios marcados como propuesta (P-21, P-22, P-24) esperan la
+  confirmación de negocio; se puede avanzar con Stripe en modo de prueba. Quedaron
+  resueltas P-18 (qué incluye cada plan, solo lectura sin plan), P-20 (IVA incluido,
+  precios configurables), P-23 (sin CFDI) y P-25 (Prueba con tarjeta).

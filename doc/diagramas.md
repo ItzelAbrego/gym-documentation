@@ -192,10 +192,10 @@ sequenceDiagram
     S->>API: Webhook firmado (Stripe-Signature)
     API->>DB: Registra event.id (si ya existía, se ignora)
     alt Cobro exitoso
-        API->>DB: Pago SUCCEEDED; branch_plans vigente por cada sucursal
+        API->>DB: Pago SUCCEEDED y branch_plans vigente por cada sucursal
         API->>DB: audit_log
     else Cobro fallido
-        API->>DB: Pago FAILED con motivo; no se activa ninguna sucursal
+        API->>DB: Pago FAILED con motivo, no se activa ninguna sucursal
     end
     W->>API: Consulta el estado del pago
     API-->>W: SUCCEEDED o FAILED
@@ -206,35 +206,31 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> TRIAL: Inicia la Prueba (1 mes)
-    TRIAL --> ACTIVE: Opción A: Stripe cobra Kluby Pro al terminar<br/>Opción B: el admin contrata a tiempo
-    TRIAL --> EXPIRED: Opción B: termina el mes sin pago
-    EXPIRED --> ACTIVE: El admin contrata
-    [*] --> ACTIVE: Contratación directa (Kluby Pro o Vitalicio)
-    ACTIVE --> PAST_DUE: Falla un cobro mensual (invoice.payment_failed)
-    PAST_DUE --> ACTIVE: Cobro recuperado (invoice.paid)
-    PAST_DUE --> CANCELED: Se agotan los reintentos o el admin cancela
+    [*] --> TRIAL: Inicia la Prueba de 1 mes con tarjeta
+    [*] --> ACTIVE: Contratación directa de Kluby Pro o Vitalicio
+    TRIAL --> ACTIVE: Stripe cobra Kluby Pro al terminar el mes
+    TRIAL --> PAST_DUE: Falla el primer cobro
+    ACTIVE --> PAST_DUE: Falla un cobro mensual
+    PAST_DUE --> ACTIVE: Cobro recuperado
+    PAST_DUE --> CANCELED: Se agotan los reintentos
     ACTIVE --> CANCELED: El admin cancela Kluby Pro
     CANCELED --> [*]
 ```
 
-### 6.3 Opciones para la Prueba (P-25)
+`CANCELED` deja la sucursal **sin plan vigente**: queda en solo lectura (P-18) y el
+`CENTER_ADMIN` puede contratar de nuevo, lo que crea un `branch_plans` nuevo.
+
+### 6.3 La Prueba (decidida: con tarjeta desde el inicio)
 
 ```mermaid
 flowchart TB
-    START["El admin inicia la Prueba de una sucursal"] --> Q{"¿Se pide tarjeta?"}
-    Q -- "A: sí" --> A1["SetupIntent (sin cargo)<br/>+ suscripción Kluby Pro con 30 días de prueba"]
-    A1 --> A2["Termina el mes: Stripe cobra $500 MXN"]
+    START["El admin inicia la Prueba de una sucursal"] --> A1["SetupIntent (sin cargo)<br/>+ suscripción Kluby Pro con 30 días de prueba"]
+    A1 --> A0["Sucursal en TRIAL, con aviso antes del primer cobro"]
+    A0 --> A2["Termina el mes: Stripe cobra $500 MXN"]
     A2 --> A3{"¿Cobro exitoso?"}
     A3 -- "Sí" --> ACT["Sucursal en Kluby Pro (ACTIVE)"]
-    A3 -- "No" --> PD["PAST_DUE: flujo de cobro fallido (P-21)"]
-    Q -- "B: no" --> B1["Prueba activa, solo con fecha de fin"]
-    B1 --> B2["Avisos antes del vencimiento + periodo de gracia"]
-    B2 --> B3{"¿El admin contrató un plan?"}
-    B3 -- "Sí" --> ACT
-    B3 -- "No" --> B4{"¿Qué se bloquea?"}
-    B4 -- "B1" --> B5["EXPIRED: se bloquea el acceso de la sucursal;<br/>el CENTER_ADMIN conserva acceso para pagar"]
-    B4 -- "B2" --> B6["Se desactiva el centro (centers.active = false);<br/>nadie entra, incluido el CENTER_ADMIN"]
-    B5 -.-> ACT
+    A3 -- "No" --> PD["PAST_DUE: reintentos de Stripe y luego solo lectura (P-21)"]
 ```
 
+Las alternativas sin tarjeta (B1 y B2) se descartaron; quedan en ADR-0016 como
+opciones consideradas.

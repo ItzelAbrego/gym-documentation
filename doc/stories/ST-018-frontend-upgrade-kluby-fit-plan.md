@@ -35,7 +35,7 @@ planes.
 - [ ] Indicador de procesamiento mientras se hace el cargo; el botón no permite un
       segundo clic.
 - [ ] **Bloque 3, resumen**: plan, número de sucursales, precio × n = subtotal,
-      total. El precio ya incluye IVA (supuesto de P-20); se muestra el desglose de IVA
+      total. El precio ya incluye IVA (confirmado en P-20); se muestra el desglose de IVA
       como dato informativo.
 - [ ] **Confirmar pago** está deshabilitado hasta que la tarjeta sea válida y haya al
       menos 1 sucursal seleccionada.
@@ -45,12 +45,13 @@ planes.
       tarjeta con el motivo, y error de red sin duplicar el cobro.
 - [ ] Solo visible para `CENTER_ADMIN`.
 - [ ] Si el banco pide 3D Secure, el componente abre el desafío y espera el resultado.
-- [ ] El plan **Prueba** (Free en el ticket) según P-25: con tarjeta (A), muestra el
-      registro de tarjeta sin resumen de cobro y avisa que al terminar el mes se cobra
-      Kluby Pro ($500 MXN por sucursal); sin tarjeta (B), se activa directo y muestra
-      los días restantes.
-- [ ] Opción B: un `CENTER_ADMIN` con la Prueba vencida ve un aviso y entra
-      directamente al componente de pago; el resto del personal ve el bloqueo.
+- [ ] El plan **Prueba** (Free en el ticket) **pide tarjeta desde el inicio**: muestra
+      el registro de tarjeta sin resumen de cobro y avisa que al terminar el mes se
+      cobra Kluby Pro ($500 MXN por sucursal).
+- [ ] Los precios que muestra el componente salen del backend (catálogo de precios),
+      no están escritos en el frontend.
+- [ ] Una sucursal sin plan vigente se ve en solo lectura; el `CENTER_ADMIN` ve un
+      aviso y entra directamente al componente de pago.
 
 ## Notas técnicas
 

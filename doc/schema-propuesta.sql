@@ -169,7 +169,7 @@ CREATE TABLE audit_log (
 -- [PROVISIONAL][NUEVO] Cobro de planes Kluby Fit (ADR-0016, ST-017).
 -- Pasarela: Stripe. La tarjeta nunca se guarda: solo marca, últimos 4 y
 -- vencimiento. Montos en enteros de la unidad menor (centavos), nunca FLOAT.
--- Depende de preguntas abiertas P-18, P-20 a P-25: nombres de estado y
+-- Depende de preguntas abiertas P-21, P-22, P-24 y P-26: nombres de estado y
 -- columnas pueden cambiar. Todas las tablas llevan center_id y, cuando
 -- aplica, la FK compuesta (branch_id, center_id) -> branches (ADR-0010).
 -- ---------------------------------------------------------------------
@@ -245,7 +245,7 @@ CREATE TABLE branch_plans (
     center_id             BIGINT NOT NULL,
     branch_id             BIGINT NOT NULL,
     plan                  VARCHAR(20) NOT NULL,          -- PRUEBA | PRO | VITALICIO
-    status                VARCHAR(20) NOT NULL,          -- TRIAL | ACTIVE | PAST_DUE | EXPIRED | CANCELED
+    status                VARCHAR(20) NOT NULL,          -- TRIAL | ACTIVE | PAST_DUE | CANCELED
     started_at            TIMESTAMP   NOT NULL,
     ends_at               TIMESTAMP   NULL,              -- NULL en Vitalicio
     trial_ends_at         TIMESTAMP   NULL,              -- solo Prueba
@@ -266,6 +266,43 @@ CREATE TABLE branch_plans (
     CONSTRAINT fk_branch_plans_item FOREIGN KEY (payment_item_id) REFERENCES billing_payment_items(id),
     INDEX idx_branch_plans_center_id (center_id),
     INDEX idx_branch_plans_ends_at (status, ends_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Catálogo de precios (P-20). Los precios son configurables: uno general por plan
+-- (center_id NULL) y, si hace falta, uno especial por centro. Cada fila tiene
+-- vigencia; el precio contratado se guarda aparte en billing_payment_items.
+CREATE TABLE plan_prices (
+    id          BIGINT NOT NULL AUTO_INCREMENT,
+    plan        VARCHAR(20) NOT NULL,                    -- PRO | VITALICIO | MANTENIMIENTO
+    center_id   BIGINT NULL,                             -- NULL = precio general
+    amount      BIGINT      NOT NULL,                    -- centavos, IVA incluido
+    currency    CHAR(3)     NOT NULL DEFAULT 'MXN',
+    valid_from  DATE        NOT NULL,
+    valid_to    DATE        NULL,                        -- NULL = vigente
+    created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_plan_prices_center FOREIGN KEY (center_id) REFERENCES centers(id),
+    INDEX idx_plan_prices_lookup (plan, center_id, valid_from)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Dispositivos de una sucursal (P-18, P-26, ST-019). Un dispositivo es la
+-- computadora o tableta desde la que se abre el sistema; NO el lector de huella.
+-- El límite por plan (Prueba 1, Kluby Pro 4, Vitalicio 1) sale de configuración.
+CREATE TABLE branch_devices (
+    id           BIGINT NOT NULL AUTO_INCREMENT,
+    center_id    BIGINT NOT NULL,
+    branch_id    BIGINT NOT NULL,
+    device_key   VARCHAR(64) NOT NULL,                   -- id generado por el navegador
+    label        VARCHAR(100) NULL,
+    user_agent   VARCHAR(255) NULL,
+    first_seen_at TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    revoked_at   TIMESTAMP   NULL,                       -- NULL = cuenta contra el límite
+    PRIMARY KEY (id),
+    UNIQUE KEY ux_branch_devices_key (branch_id, device_key),
+    CONSTRAINT fk_branch_devices_branch_center FOREIGN KEY (branch_id, center_id)
+        REFERENCES branches(id, center_id),
+    INDEX idx_branch_devices_center_id (center_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Eventos de webhook de Stripe ya recibidos: garantiza procesar cada event.id
