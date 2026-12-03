@@ -224,8 +224,9 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TB
-    START["El admin inicia la Prueba de una sucursal"] --> A1["SetupIntent (sin cargo)<br/>+ suscripción Kluby Pro con 30 días de prueba"]
-    A1 --> A0["Sucursal en TRIAL, con aviso antes del primer cobro"]
+    START["El admin inicia la Prueba de una sucursal"] --> A1["Suscripción Kluby Pro con 30 días de prueba<br/>y pending_setup_intent (sin cargo)"]
+    A1 --> A4["Frontend confirma la tarjeta con Stripe Elements"]
+    A4 --> A0["Sucursal en TRIAL, con aviso antes del primer cobro"]
     A0 --> A2["Termina el mes: Stripe cobra $500 MXN"]
     A2 --> A3{"¿Cobro exitoso?"}
     A3 -- "Sí" --> ACT["Sucursal en Kluby Pro (ACTIVE)"]

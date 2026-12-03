@@ -4,11 +4,12 @@ tipo: adr
 titulo: Cobro de planes Kluby Fit por sucursal con Stripe
 estado: propuesta
 fecha: 2026-12-02
+actualizado: 2026-12-03
 ---
 
 # ADR-0016: Cobro de planes Kluby Fit por sucursal con Stripe
 
-**Estado**: Propuesta · **Fecha**: 2026-12-02 · **Ticket**: ClickUp 17tjnm330eu
+**Estado**: Propuesta · **Fecha**: 2026-12-02 · **Actualizado**: 2026-12-03 (revisión del PR #10) · **Ticket**: ClickUp 17tjnm330eu
 (*Pasarela de pago — Upgrade Kluby Fit Plan*)
 
 La **pasarela está decidida: Stripe** (México, MXN). En la revisión del PR #10,
@@ -79,8 +80,12 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
    renegociar las existentes.
 5. **Un `Customer` de Stripe por centro.** Se guarda su id en el centro. Cada
    sucursal de Kluby Pro es un ítem de la suscripción de ese cliente, con
-   `branch_uuid` en los metadatos del ítem. Un pago incluye un solo plan; no se
-   mezclan Pro y Vitalicio en la misma transacción.
+   `branch_uuid` en los metadatos del ítem, y el id del ítem
+   (`stripe_subscription_item_id`) se guarda en `billing_payment_items`. Un pago
+   incluye un solo plan; no se mezclan Pro y Vitalicio en la misma transacción.
+   **Todo cobro lleva el `customer` del centro**, incluido el `PaymentIntent` de
+   Vitalicio, para que el historial de pagos quede en un solo cliente de Stripe. El
+   `PaymentIntent` de Vitalicio no pasa por Billing, así que no paga el 0.7%.
 
 ### Seguridad
 
@@ -105,16 +110,35 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
 10. **Idempotencia**: el frontend envía una `Idempotency-Key`, que el backend reenvía
     a Stripe. Un reintento con la misma llave devuelve el pago original y nunca cobra
     dos veces.
-11. **Prueba (decidido: con tarjeta desde el inicio)**. Se guarda la tarjeta con un
-    `SetupIntent` (sin cargo) y se crea una suscripción de Kluby Pro con 30 días de
-    prueba de Stripe. Al terminar el mes, Stripe cobra y `branch_plans` pasa de
-    `TRIAL` a `ACTIVE` con `invoice.paid`. Si el cobro falla, entra el flujo de
-    cobro fallido (P-21). Las opciones sin tarjeta se evaluaron y se descartaron;
+11. **Prueba (decidido: con tarjeta desde el inicio)**. El backend crea **directamente**
+    la suscripción de Kluby Pro con `trial_period_days: 30` y
+    `payment_behavior: default_incomplete`, sin un `SetupIntent` separado. Como la
+    primera factura es de $0, Stripe genera el `pending_setup_intent` de la
+    suscripción; el frontend lo confirma con Stripe Elements (`confirmCardSetup`),
+    incluido el desafío 3D Secure si el banco lo pide. Así no puede quedar una tarjeta
+    guardada sin suscripción. Si el admin abandona antes de confirmar la tarjeta, la
+    suscripción queda sin método de pago y el backend no activa la Prueba. Al terminar
+    el mes, Stripe cobra y `branch_plans` pasa de `TRIAL` a `ACTIVE` con
+    `invoice.paid`. Si el cobro falla, entra el flujo de cobro fallido (P-21). El
+    `pending_setup_intent` no se cancela solo cuando la suscripción termina: el
+    backend lo cancela al recibir `customer.subscription.deleted`.
+    **Durante la Prueba no se agregan sucursales a esa suscripción**: una
+    `Subscription` de Stripe tiene un solo `trial_end`, así que una sucursal agregada
+    heredaría los días gratis restantes. Ver la propuesta en P-22. Las opciones sin tarjeta se evaluaron y se descartaron;
     ver [Opciones consideradas para la Prueba](#opciones-consideradas-para-la-prueba).
 12. **Kluby Pro**: suscripción mensual de Stripe Billing. **No hay job recurrente
     propio**: las renovaciones, los reintentos y los correos de pago fallido los
     gestiona Stripe, y el backend sincroniza `branch_plans` con los eventos
     `invoice.paid`, `invoice.payment_failed` y `customer.subscription.deleted`.
+    **Una factura cubre varias sucursales**, así que el handler recorre las líneas de
+    la factura y actualiza el `branch_plans` de cada una, incluidas las líneas de
+    prorrateo. Dos detalles de Stripe:
+    - La sucursal de cada línea se identifica por el **id del ítem de suscripción**
+      de la línea, buscándolo en `billing_payment_items`. El campo `metadata` de una
+      línea de tipo suscripción refleja los metadatos de la **suscripción**, no los
+      del ítem, así que no trae el `branch_uuid`.
+    - `invoice.lines` llega paginada en el evento. Si `has_more` es verdadero, el
+      handler pide el resto de las líneas a la API antes de procesar.
 13. **Vitalicio**: un solo cobro (`PaymentIntent`) por sucursal; `ends_at` queda en
     `NULL` y no hay renovación del plan. El **mantenimiento anual opcional**
     ($1,500 MXN) es un cobro aparte que el ticket no menciona; se modelaría como una
@@ -161,10 +185,10 @@ el mes terminaba sin pago.
 
 ### Opción A (elegida): con tarjeta, conversión automática
 
-- Al iniciar, se guarda la tarjeta con un `SetupIntent` (sin cargo) y se crea una
-  suscripción de Kluby Pro con 30 días de prueba de Stripe.
+- Al iniciar, se crea una suscripción de Kluby Pro con 30 días de prueba de Stripe, y
+  la tarjeta se guarda al confirmar su `pending_setup_intent` (sin cargo).
 - Al terminar el mes, Stripe cobra los $500 MXN por sucursal y `invoice.paid` pasa la
-  sucursal de `PRUEBA` a `PRO`.
+  sucursal de `TRIAL` a `ACTIVE`.
 - Si el cobro falla, entra el flujo de cobro fallido de Kluby Pro (P-21).
 - Cumple lo que pide el ticket y lo que promete el sitio ("pasa automáticamente").
 - **A favor**: sin fricción de cobro al terminar; menos abandono; se valida que la
@@ -276,7 +300,7 @@ suscripciones hace que el ahorro supere el costo de construir y mantener ese mot
 
 Fuentes: tarifas verificadas en la página oficial de Stripe México. El cálculo y la
 comparación con el motor propio salen de la *Guía de costos y arquitectura de Stripe
-para México* del equipo (2026-12-03); lo que esa guía dice y la página oficial no
+para México* del equipo, recibida el 2026-12-03 durante la revisión del PR #10; lo que esa guía dice y la página oficial no
 confirma (por ejemplo, que los reembolsos no devuelven la comisión) está marcado
 como por confirmar.
 
@@ -313,7 +337,7 @@ Abiertas, con propuesta del equipo técnico en
 ## Consecuencias
 
 - Reemplaza la regla 2 de ADR-0009 ("los centros se crean sin plan") para los centros
-  nuevos. Qué pasa con una sucursal sin plan queda abierto: ver P-18.
+  nuevos. Una sucursal sin plan vigente queda en solo lectura (decisión 18, P-18).
 - Los límites de dispositivos exigen una funcionalidad nueva que hoy no existe
   ([ST-019](../stories/ST-019-limite-de-dispositivos-por-sucursal.md)).
 - Dependencia externa con webhooks públicos que requieren verificación de firma y un

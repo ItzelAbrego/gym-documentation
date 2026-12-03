@@ -47,7 +47,12 @@ planes.
 - [ ] Si el banco pide 3D Secure, el componente abre el desafío y espera el resultado.
 - [ ] El plan **Prueba** (Free en el ticket) **pide tarjeta desde el inicio**: muestra
       el registro de tarjeta sin resumen de cobro y avisa que al terminar el mes se
-      cobra Kluby Pro ($500 MXN por sucursal).
+      cobra Kluby Pro ($500 MXN por sucursal). La tarjeta se confirma con el
+      `client_secret` del `pending_setup_intent` que devuelve el backend
+      (`confirmCardSetup`).
+- [ ] *(Propuesta P-22)* Durante una Prueba activa, Kluby Pro para otra sucursal
+      aparece deshabilitado, con la opción "terminar la Prueba ahora" y un aviso de
+      que se cobrarán ambas sucursales en ese momento.
 - [ ] Los precios que muestra el componente salen del backend (catálogo de precios),
       no están escritos en el frontend.
 - [ ] Una sucursal sin plan vigente se ve en solo lectura; el `CENTER_ADMIN` ve un

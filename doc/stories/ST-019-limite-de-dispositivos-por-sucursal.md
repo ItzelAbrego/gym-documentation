@@ -47,15 +47,27 @@ las preguntas de [P-26](../preguntas-y-respuestas.md).
       Vitalicio 1 por sucursal. Se toma del plan vigente de la sucursal
       (`branch_plans`).
 - [ ] Un dispositivo revocado deja de contar contra el límite y su siguiente inicio de
-      sesión se evalúa como uno nuevo.
+      sesión se evalúa como uno nuevo. Su sesión abierta sigue funcionando hasta que
+      vence el token (ver notas técnicas).
+- [ ] **Solo el `CENTER_ADMIN` libera dispositivos** (`SUPERADMIN` solo impersonando).
+      Ningún otro usuario puede revocar, ni siquiera el suyo, para evitar que se
+      alterne entre computadora y celular liberando y registrando cada vez.
 - [ ] Endpoints bajo `/api/branch/{branchUuid}/device`, solo `CENTER_ADMIN`
       (`SUPERADMIN` impersonando): `GET` lista y `PATCH /{deviceKey}` para revocar.
       No hay `DELETE`, igual que con las sucursales.
 - [ ] Vista en el módulo del centro, junto a las sucursales: dispositivos de cada
       sucursal con etiqueta, último uso y botón para revocar, más el contador
       "n de m dispositivos".
-- [ ] El mensaje de límite alcanzado es claro y dirige al `CENTER_ADMIN`, que puede
-      liberar un dispositivo o pasar a Kluby Pro.
+- [ ] **Avisos al usuario sobre navegadores.** Cada navegador cuenta como un
+      dispositivo distinto: Chrome y Firefox en la misma computadora son dos, y una
+      ventana de incógnito consume un cupo nuevo cada vez. El sistema lo explica:
+  - en el login exitoso desde un dispositivo nuevo: "Este navegador cuenta como n de
+    m dispositivos de la sucursal";
+  - al llegar al límite: el login se rechaza con un mensaje que dice que cada
+    navegador cuenta por separado, que se use el navegador ya registrado, y que solo
+    el administrador del centro puede liberar un dispositivo;
+  - en la vista de dispositivos: navegador y sistema operativo de cada uno, para que
+    el `CENTER_ADMIN` reconozca los duplicados.
 - [ ] Cada registro y cada revocación escriben en `audit_log`.
 - [ ] Las sucursales exentas (`billing_exempt`) no tienen límite.
 - [ ] El lector de huella no cuenta como dispositivo.
@@ -68,11 +80,21 @@ las preguntas de [P-26](../preguntas-y-respuestas.md).
 - **Es un control comercial, no de seguridad.** Un usuario que borre los datos del
   navegador obtiene otro identificador y consume un cupo; el `CENTER_ADMIN` lo libera
   desde la lista. Anticipar este caso evita tratarlo como un fallo.
-- La validación se hace en el inicio de sesión y al renovar el token; no en cada
-  request. El token (ADR-0004) no lleva claim de dispositivo.
+- **La validación se hace solo en el inicio de sesión** (decidido en P-26). Sin token
+  no hay acceso, así que un dispositivo sin cupo no puede entrar. Las demás peticiones
+  solo validan el token, como hoy; el token (ADR-0004) no lleva claim de dispositivo.
+- Hoy no hay renovación de token: dura 240 minutos por defecto
+  (`spring.security.jwt.token.expiration-minutes`, `TokenProvider`). Por eso un
+  dispositivo revocado puede seguir operando hasta 4 horas con su sesión abierta. Se
+  acepta para esta etapa.
+- **Etapa futura** (no crítica hoy): validar el dispositivo en todos los endpoints, con
+  el id del dispositivo en el token y una lista en caché de dispositivos revocados,
+  para que la revocación sea inmediata.
 - **Por decidir en P-26**: si el límite es por sucursal o por usuario (se asume por
   sucursal); si el `CENTER_ADMIN` cuenta (se propone que no); si el quiosco de
-  asistencia cuenta; si al exceder se bloquea o solo se avisa; quién libera un
-  dispositivo.
+  asistencia cuenta.
+- **Segunda etapa**: un proceso de liberación más sencillo para el `CENTER_ADMIN` (por
+  ejemplo, que el usuario rechazado pueda enviarle una solicitud desde la pantalla de
+  login). Queda fuera de esta story.
 - Con una sucursal en solo lectura por falta de plan (P-18), el límite de
   dispositivos deja de aplicarse: no hay nada que proteger.

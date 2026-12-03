@@ -636,10 +636,25 @@ reembolso total de Vitalicio costaría los $350.09 de comisión con IVA.
 
 - **La sucursal nueva nace sin plan vigente.** No se le asigna Prueba de forma
   automática. El `CENTER_ADMIN` elige Kluby Pro o Vitalicio desde *Upgrade Kluby Fit
-  Plan*. Mientras no haya plan, aplica lo que se decida en P-18.
+  Plan*. Mientras no haya plan, queda en solo lectura (P-18).
 - **La Prueba se ofrece una sola vez por centro**, para su primera sucursal (la
   principal que crea el alta del centro). Si se diera una Prueba por sucursal, un
   centro podría encadenar pruebas creando sucursales nuevas. Ver también P-24.
+- **No se agregan sucursales mientras la Prueba está activa.** Una suscripción de
+  Stripe tiene un solo `trial_end`: si la sucursal B se agregara como ítem de la
+  suscripción en prueba de la sucursal A, heredaría los días gratis que le quedan a
+  A. Se evaluaron tres reglas:
+
+  | Regla | Qué ocurre | Observaciones |
+  | --- | --- | --- |
+  | **T1. Bloquear** | Mientras haya una Prueba activa, el componente no deja contratar Kluby Pro para otra sucursal; el backend responde `409`. | La más simple. Coincide con la Prueba de "1 sucursal". El centro espera a que termine la Prueba o la termina antes. |
+  | **T2. Terminar la Prueba al contratar** | Contratar otra sucursal cierra la Prueba (`trial_end: now`) y se cobran ambas sucursales en ese momento. | El admin pierde los días gratis restantes; hay que avisarle antes de confirmar. |
+  | **T3. Suscripción aparte** | La sucursal nueva va en otra suscripción, con su propio ciclo. | Rompe la regla de una suscripción por centro (decisión 5) y deja dos fechas de cobro. |
+
+  *Propuesta*: **T1**, con la opción en el componente de **terminar la Prueba ahora**
+  (que equivale a T2 si el admin la elige de forma explícita). Contratar Vitalicio
+  para otra sucursal sí se permite durante la Prueba, porque es un `PaymentIntent`
+  aparte y no toca la suscripción.
 - **Sucursales exentas**: solo las de Fit Room y Fussion, marcadas con
   `billing_exempt` en la migración. La marca es **permanente** y solo la cambia un
   `SUPERADMIN`, con registro en `audit_log`.
@@ -653,6 +668,8 @@ reembolso total de Vitalicio costaría los $350.09 de comisión con IVA.
 2. ¿La exención es permanente o tiene fecha de fin?
 3. ¿Las sucursales que esos gimnasios abran en el futuro pagan o también son exentas?
 4. ¿La Prueba es una por centro o una por sucursal?
+5. Mientras una sucursal está en Prueba, ¿el centro puede contratar Kluby Pro para
+   otra? Propuesta: no (T1), salvo que el admin elija terminar la Prueba antes.
 
 ---
 
@@ -705,7 +722,7 @@ quedaron descartadas; su análisis está en ADR-0016 como historia de la decisi�
 
 ### P-26 — Cómo se cuentan los dispositivos de una sucursal
 
-**Estado**: ☐ **abierta, con propuesta** — ADR-0016, ST-019.
+**Estado**: ◐ **parcial** — ADR-0016, ST-019.
 
 Negocio confirmó que los límites de dispositivos (Prueba 1, Kluby Pro 4, Vitalicio 1)
 se hacen cumplir. Un dispositivo es una computadora o tableta desde la que se abre el
@@ -716,15 +733,27 @@ primera vez que un usuario de la sucursal inicia sesión; el `CENTER_ADMIN` ve l
 y puede revocar dispositivos; al llegar al límite, el siguiente inicio de sesión
 desde un dispositivo nuevo se rechaza con un mensaje claro.
 
-**Preguntas para negocio**:
+**Decidido** (2026-12-03):
+
+- **La validación se hace solo en el login.** Sin token no hay acceso, así que al
+  exceder el límite **se rechaza el inicio de sesión**. Validar en todos los
+  endpoints queda para una etapa futura; no es crítico hoy. Como el token dura hasta
+  4 horas y no se renueva, un dispositivo revocado puede seguir operando hasta que
+  vence su sesión.
+- **Solo el `CENTER_ADMIN` libera dispositivos.** Si lo hiciera el propio usuario,
+  podría alternar entre computadora y celular liberando y registrando cada vez.
+- **Se avisa al usuario que cada navegador cuenta por separado** (dos navegadores o
+  una ventana de incógnito consumen cupos distintos), en el login y al llegar al
+  límite.
+- Un proceso de liberación más sencillo queda para una **segunda etapa**.
+
+**Preguntas para negocio** (siguen abiertas):
 
 1. ¿El límite se cuenta por sucursal (un Kluby Pro de una sucursal = 4 dispositivos) o
    por usuario? Se asume por sucursal.
 2. ¿El `CENTER_ADMIN` cuenta como dispositivo cuando entra a administrar una
    sucursal? Se propone que no.
 3. ¿El quiosco de asistencia (tablet de recepción) cuenta como dispositivo?
-4. Al exceder el límite, ¿se bloquea el inicio de sesión o se avisa y se permite?
-5. ¿Quién puede liberar un dispositivo (por ejemplo, tras cambiar de computadora)?
 
 ---
 

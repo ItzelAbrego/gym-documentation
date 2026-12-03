@@ -46,14 +46,31 @@ cada una.
       pago o ninguna.
 - [ ] Un `Customer` de Stripe por centro; su id se guarda en el centro.
 - [ ] **Kluby Pro**: suscripción de Stripe Billing con un ítem por sucursal
-      (`branch_uuid` en metadatos). Sin job recurrente propio: `branch_plans` se
-      sincroniza con `invoice.paid`, `invoice.payment_failed` y
-      `customer.subscription.deleted`.
-- [ ] **Vitalicio**: un solo `PaymentIntent` por sucursal, `ends_at` NULL.
+      (`branch_uuid` en metadatos del ítem; el id del ítem se guarda en
+      `billing_payment_items.stripe_subscription_item_id`). Sin job recurrente
+      propio: `branch_plans` se sincroniza con `invoice.paid`,
+      `invoice.payment_failed` y `customer.subscription.deleted`.
+- [ ] El handler de `invoice.paid` e `invoice.payment_failed` recorre todas las
+      líneas de la factura, incluidas las de prorrateo, y actualiza el `branch_plans`
+      de cada sucursal. La sucursal sale del id del ítem de suscripción de la línea,
+      no de `line.metadata` (que trae los metadatos de la suscripción). Si
+      `invoice.lines.has_more` es verdadero, pide el resto a la API.
+- [ ] Test: factura con más de 10 sucursales (líneas paginadas) y factura con una
+      línea de prorrateo.
+- [ ] **Vitalicio**: un solo `PaymentIntent` por sucursal, siempre con el `customer`
+      del centro, `ends_at` NULL.
 - [ ] **Plan Prueba** (Free en el ticket), **con tarjeta desde el inicio** (decidido en
-      P-25): `SetupIntent` (sin cargo) y suscripción de Kluby Pro con 30 días de
-      prueba. Al terminar, Stripe cobra y la sucursal pasa de `TRIAL` a `ACTIVE` con
-      `invoice.paid`. Si el cobro falla, entra el flujo de cobro fallido.
+      P-25): el backend crea la suscripción de Kluby Pro con `trial_period_days: 30`
+      y `payment_behavior: default_incomplete`, sin `SetupIntent` separado, y
+      devuelve el `client_secret` del `pending_setup_intent` para que el frontend
+      confirme la tarjeta. La Prueba se activa solo cuando la tarjeta queda
+      confirmada. Al terminar el mes, Stripe cobra y la sucursal pasa de `TRIAL` a
+      `ACTIVE` con `invoice.paid`. Si el cobro falla, entra el flujo de cobro fallido.
+  - Al recibir `customer.subscription.deleted`, el backend cancela el
+    `pending_setup_intent` si sigue abierto.
+  - *(Propuesta P-22)* Mientras haya una Prueba activa, contratar Kluby Pro para otra
+    sucursal responde `409`, salvo que el admin pida terminar la Prueba antes
+    (`trial_end: now`). Contratar Vitalicio sí se permite.
   - La Prueba se ofrece una sola vez por centro, para una sucursal (propuesta de
     P-22); un segundo intento responde `409`.
   - Aviso al `CENTER_ADMIN` antes del primer cobro (días por definir en P-25).
