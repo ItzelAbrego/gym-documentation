@@ -213,15 +213,15 @@ compromiso de pago" del sitio, que habría que ajustar (P-25).
 ## Pasarelas analizadas
 
 Se compararon cuatro opciones para tarjeta en México con suscripciones (investigación
-del 2026-12-02, con fuentes públicas; las comisiones son negociables y deben
-confirmarse con cotización formal).
+del 2026-12-02, con las tarifas públicas de cada proveedor). Se comparan las tarifas
+estándar: por ahora no se negocia ninguna.
 
 | | Comisión publicada, tarjeta nacional | Suscripciones y tarjeta guardada | Resultado |
 | --- | --- | --- | --- |
 | **Stripe** | [3.6% + MXN 3](https://stripe.com/mx/pricing) por cobro con tarjeta nacional, sin cuotas mensuales ni de instalación; Billing suma [0.7% del volumen](https://stripe.com/mx/billing/pricing) | Billing con reintentos y correos de pago fallido; [SetupIntent](https://docs.stripe.com/payments/save-and-reuse?payment-ui=elements) guarda tarjeta sin cargo | **Elegida** |
 | **Conekta** | [Desde 3.4% + $3 + IVA](https://conekta-ui-calculator.netlify.app/) | [Planes por API](https://developers.conekta.com/docs/crea-un-plan) con reintentos configurables | Descartada |
 | **Mercado Pago** | [3.49% + $4 + IVA](https://www.mercadopago.com.mx/ayuda/220) con dinero disponible al momento | [Suscripciones](https://www.mercadopago.com.mx/developers/es/docs/subscriptions/overview) y [cobros con tarjeta guardada](https://www.mercadopago.com.mx/developers/es/docs/automatic-payments/recurring-charges) | Descartada |
-| **Openpay (BBVA)** | Negociable; sin cifra oficial confirmada | [Planes con reintentos](https://documents.openpay.mx/docs/suscriptions.html) | Descartada |
+| **Openpay (BBVA)** | Sin cifra oficial confirmada (la tarifa depende de la evaluación de la cuenta) | [Planes con reintentos](https://documents.openpay.mx/docs/suscriptions.html) | Descartada |
 
 ### Por qué no las otras
 
@@ -241,8 +241,9 @@ confirmarse con cotización formal).
 - **Costo de elegir Stripe.** Es la opción con mayor comisión efectiva: a la tarifa
   de tarjeta se suma el 0.7% de Billing en los cobros de Pro. Se acepta a cambio de
   no construir ni mantener el cobro recurrente, los reintentos ni la página de
-  gestión de tarjeta. Si el volumen crece, se negocia la tarifa con Stripe o se
-  reevalúa con la interfaz `PaymentGateway` ya aislada.
+  gestión de tarjeta. Por ahora se paga la tarifa estándar y no se negocia
+  nada. Si el volumen crece, se puede reevaluar con la interfaz `PaymentGateway` ya
+  aislada.
 - Dos fuentes secundarias de comparación dan 4.49% para Mercado Pago y Conekta. Se
   descartaron porque contradicen las páginas oficiales de cada proveedor.
 
@@ -253,7 +254,7 @@ Tarifas de la [página oficial de precios de Stripe México](https://stripe.com/
 y MXN 150 por disputa recibida. Billing suma 0.7% en las suscripciones
 ([página de Billing](https://stripe.com/mx/billing/pricing)). **Todas las comisiones
 excluyen el IVA**: se suma el 16% sobre la comisión, no sobre el monto que paga el
-cliente. Cálculo sin descuentos ni negociación, con tarjeta nacional:
+cliente. Cálculo con la tarifa estándar, sin descuentos, con tarjeta nacional:
 
 | Cobro | Comisión | IVA sobre la comisión | Total que descuenta Stripe | Porcentaje del precio | Neto |
 | --- | --- | --- | --- | --- | --- |
