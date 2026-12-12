@@ -52,6 +52,15 @@ confundible más cercano de cada entrada.
 | [ADR-0014](adr/ADR-0014-marca-por-centro-y-bucket-unico.md) | La marca es atributo del centro; un solo bucket con prefijo por centro | Aceptada |
 | [ADR-0015](adr/ADR-0015-migrador-desde-dump-congelado-restaurable-y-verificado.md) | Migrador en Python desde dump congelado, restaurable y verificado | Aceptada |
 
+## Reglas de negocio
+
+| RN | Título | Estado |
+| --- | --- | --- |
+| [RN-001](reglas-de-negocio/RN-001-planes.md) | Planes de suscripción | Vigente |
+| [RN-002](reglas-de-negocio/RN-002-suscripciones.md) | Suscripciones | Vigente |
+| [RN-003](reglas-de-negocio/RN-003-cortesias.md) | Cortesías | Vigente |
+| [RN-004](reglas-de-negocio/RN-004-check-ins.md) | Check-Ins | Vigente |
+
 ## Índice de stories
 
 Las stories están en `stories/`, ordenadas por grupo y con dependencias explícitas.
