@@ -77,6 +77,9 @@ CREATE TABLE centers (
     -- [PROVISIONAL][NUEVO] ADR-0016: id del Customer de Stripe del centro.
     -- NULL hasta que el centro contrata o inicia una Prueba con tarjeta.
     stripe_customer_id VARCHAR(64) NULL,
+    -- [PROVISIONAL][NUEVO] ADR-0016 decisión 28: soft delete de un centro que no pagó
+    -- (30 días). NULL = activo. No se borra nada físicamente (ADR-0010).
+    deleted_at   TIMESTAMP    NULL,
     created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -97,9 +100,10 @@ CREATE TABLE branches (
     center_id    BIGINT NOT NULL,
     name         VARCHAR(255) NOT NULL,
     active       BOOLEAN      NOT NULL DEFAULT TRUE,
-    -- [PROVISIONAL][NUEVO] ADR-0016: sucursal exenta de cobro (hoy, las de Fit Room
-    -- y Fussion). Es un dato, no un filtro de UI: el backend rechaza con 409 un
-    -- pago que la incluya. No confundir con `active` (desactivación operativa).
+    -- [PROVISIONAL][NUEVO] ADR-0016: sucursal exenta de cobro. Solo las sucursales que
+    -- ya existían de Fit Room y Fussion, de forma permanente; sus sucursales nuevas
+    -- se cobran. Es un dato, no un filtro de UI: el backend rechaza con 409 un pago
+    -- que la incluya. No confundir con `active` (desactivación operativa).
     billing_exempt BOOLEAN    NOT NULL DEFAULT FALSE,
     created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -169,8 +173,7 @@ CREATE TABLE audit_log (
 -- [PROVISIONAL][NUEVO] Cobro de planes Kluby Fit (ADR-0016, ST-017).
 -- Pasarela: Stripe. La tarjeta nunca se guarda: solo marca, últimos 4 y
 -- vencimiento. Montos en enteros de la unidad menor (centavos), nunca FLOAT.
--- Depende de preguntas abiertas P-21, P-22, P-24 y P-26: nombres de estado y
--- columnas pueden cambiar. Todas las tablas llevan center_id y, cuando
+-- Las columnas de mantenimiento dependen de P-24, aún sin definir. Todas las tablas llevan center_id y, cuando
 -- aplica, la FK compuesta (branch_id, center_id) -> branches (ADR-0010).
 -- ---------------------------------------------------------------------
 
@@ -254,7 +257,7 @@ CREATE TABLE branch_plans (
     trial_ends_at         TIMESTAMP   NULL,              -- solo Prueba
     payment_item_id       BIGINT      NULL,              -- cargo que activó el plan
     stripe_subscription_id VARCHAR(64) NULL,             -- Pro y Prueba con tarjeta (opción A)
-    -- P-24 (propuesta): mantenimiento anual opcional de Vitalicio. NULL = sin contratar.
+    -- P-24 (por definir): mantenimiento anual opcional de Vitalicio. NULL = sin contratar.
     maintenance_ends_at   TIMESTAMP   NULL,
     stripe_maintenance_subscription_id VARCHAR(64) NULL,
     -- Garantiza una sola fila vigente por sucursal sin índices parciales (MySQL).
@@ -282,6 +285,9 @@ CREATE TABLE plan_prices (
     currency    CHAR(3)     NOT NULL DEFAULT 'MXN',
     valid_from  DATE        NOT NULL,
     valid_to    DATE        NULL,                        -- NULL = vigente
+    -- P-20: si el precio aplica a quienes ya contrataron desde su siguiente renovación
+    -- (TRUE) o si se respeta el precio contratado (FALSE).
+    applies_to_existing BOOLEAN NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     CONSTRAINT fk_plan_prices_center FOREIGN KEY (center_id) REFERENCES centers(id),

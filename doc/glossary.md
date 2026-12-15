@@ -152,8 +152,8 @@ First used: 2026-12-02
 ## sucursal exenta
 
 Sucursal marcada con `branches.billing_exempt = TRUE`. No se puede incluir en un pago
-ni genera cargos. Hoy son las sucursales de los dos gimnasios existentes (Fit Room y
-Fussion). Es un dato de base de datos, no un filtro de la interfaz. No confundir con
+ni genera cargos. Son las sucursales que ya existían de Fit Room y Fussion, de forma
+permanente; las sucursales nuevas de esos centros sí se cobran. Es un dato de base de datos, no un filtro de la interfaz. No confundir con
 una sucursal inactiva (`active = false`), que se desactiva por operación.
 
 First used: 2026-12-02
@@ -163,7 +163,8 @@ First used: 2026-12-02
 La computadora o tableta desde la que se abre el sistema de una sucursal. Es lo que
 cuenta contra el límite del plan: Prueba 1, Kluby Pro hasta 4 y Vitalicio 1. **No** es
 el lector de huella Digital Persona, que se compra aparte y no cuenta. No confundir
-con el quiosco de asistencia (usuario `CHECKIN_*`); si el quiosco cuenta como
-dispositivo está abierto en P-26.
+con el usuario del quiosco de asistencia (`CHECKIN_*`): el usuario no cuenta, pero
+la tablet o computadora donde corre el quiosco sí. El mismo navegador cuenta una sola
+vez aunque entren varios usuarios.
 
 First used: 2026-12-03

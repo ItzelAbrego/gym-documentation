@@ -88,7 +88,7 @@ La columna **Estado** usa `pendiente` (sin código), `parcial`, `implementada` y
 2. **Superadmin**: ST-006 → ST-011 → ST-007 → ST-008 → ST-009
 3. **Adaptación funcional**: ST-012
 4. **Migración** (fase posterior, con datos reales): ST-014
-5. **Planes y cobro** (propuesta, con P-21, P-22, P-24 y P-26 por confirmar): ST-017 → ST-018 → ST-019
+5. **Planes y cobro** (ADR-0016 en propuesta; solo P-24 y P-27 sin definir, sin bloquear): ST-017 → ST-018 → ST-019
 
 ## Estado del código (2026-12-01)
 

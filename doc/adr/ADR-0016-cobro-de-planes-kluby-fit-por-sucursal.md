@@ -4,21 +4,21 @@ tipo: adr
 titulo: Cobro de planes Kluby Fit por sucursal con Stripe
 estado: propuesta
 fecha: 2026-12-02
-actualizado: 2026-12-03
+actualizado: 2026-12-04
 ---
 
 # ADR-0016: Cobro de planes Kluby Fit por sucursal con Stripe
 
-**Estado**: Propuesta · **Fecha**: 2026-12-02 · **Actualizado**: 2026-12-03 (revisión del PR #10) · **Ticket**: ClickUp 17tjnm330eu
+**Estado**: Propuesta · **Fecha**: 2026-12-02 · **Actualizado**: 2026-12-04 (segunda ronda de la revisión del PR #10) · **Ticket**: ClickUp 17tjnm330eu
 (*Pasarela de pago — Upgrade Kluby Fit Plan*)
 
-La **pasarela está decidida: Stripe** (México, MXN). En la revisión del PR #10,
-negocio confirmó que los precios incluyen IVA, que la Prueba pide tarjeta desde el
-inicio (opción A), que una sucursal sin plan queda en solo lectura, que los límites de
-dispositivos se hacen cumplir y que los precios deben poder configurarse. Siguen
-abiertas, con propuesta, las políticas de cobro fallido, sucursales nuevas y
-mantenimiento (P-21, P-22, P-24), el detalle de los dispositivos (P-26) y lo que resta
-de P-20 y P-25. Por eso el ADR permanece en *Propuesta*.
+La **pasarela está decidida: Stripe** (México, MXN). En las dos rondas de revisión del
+PR #10, negocio cerró los precios (con IVA y configurables), la Prueba, el cobro
+fallido, la cancelación, los reembolsos de Kluby Pro, el prorrateo, las sucursales
+exentas, los dispositivos y la retención de datos. Quedan sin definir, y no bloquean la
+primera entrega, el detalle del mantenimiento de Vitalicio (P-24), cómo se mantiene su
+versión fija (P-27) y los reembolsos de Vitalicio, que serán manuales. El ADR sigue en
+*Propuesta* hasta que el equipo lo apruebe.
 
 ## Contexto
 
@@ -122,10 +122,22 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
     `invoice.paid`. Si el cobro falla, entra el flujo de cobro fallido (P-21). El
     `pending_setup_intent` no se cancela solo cuando la suscripción termina: el
     backend lo cancela al recibir `customer.subscription.deleted`.
-    **Durante la Prueba no se agregan sucursales a esa suscripción**: una
-    `Subscription` de Stripe tiene un solo `trial_end`, así que una sucursal agregada
-    heredaría los días gratis restantes. Ver la propuesta en P-22. Las opciones sin tarjeta se evaluaron y se descartaron;
-    ver [Opciones consideradas para la Prueba](#opciones-consideradas-para-la-prueba).
+    **Reglas de la Prueba** (P-22):
+    - **Se da una sola vez por centro y cubre una sucursal.** Si el centro ya la usó,
+      la perdió.
+    - **Solo se ofrece mientras el centro no paga ninguna sucursal.** Si ya paga una,
+      las sucursales nuevas se contratan pagando desde el primer día. Así el centro
+      tiene siempre una sola suscripción y no hay que mover sucursales entre
+      suscripciones.
+    - **Contratar otra sucursal durante la Prueba la cierra** (`trial_end: now`) y se
+      cobran ambas sucursales en ese momento. Aplica a cualquier plan.
+    - No se valida el abuso (crear sucursales nuevas para obtener más pruebas): el
+      riesgo es bajo, porque cada sucursal nueva empieza vacía y el gimnasio perdería
+      socios, historial y ventas. Queda para una fase 2, junto con la Prueba para
+      sucursales nuevas de un centro que ya paga.
+
+    Las opciones sin tarjeta se evaluaron y se descartaron; ver
+    [Opciones consideradas para la Prueba](#opciones-consideradas-para-la-prueba).
 12. **Kluby Pro**: suscripción mensual de Stripe Billing. **No hay job recurrente
     propio**: las renovaciones, los reintentos y los correos de pago fallido los
     gestiona Stripe, y el backend sincroniza `branch_plans` con los eventos
@@ -141,13 +153,16 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
       handler pide el resto de las líneas a la API antes de procesar.
 13. **Vitalicio**: un solo cobro (`PaymentIntent`) por sucursal; `ends_at` queda en
     `NULL` y no hay renovación del plan. El **mantenimiento anual opcional**
-    ($1,500 MXN) es un cobro aparte que el ticket no menciona; se modelaría como una
-    suscripción anual opcional de Stripe. Cómo se contrata queda en P-24.
-14. **Sucursales exentas (legacy)**: los dos gimnasios actuales quedan fuera del
-    cobro. La exclusión es un dato, no un filtro de UI: columna
-    `branches.billing_exempt BOOLEAN NOT NULL DEFAULT FALSE`. El backend rechaza con
-    `409` cualquier pago que incluya una sucursal exenta. La migración marca como
-    exentas las sucursales de Fit Room y Fussion.
+    ($1,500 MXN) incluye soporte y actualizaciones, cubre un año a partir del pago y no
+    cobra años atrasados. Su alcance (por centro o por sucursal) y si se renueva solo o
+    se paga a mano quedan por definir (P-24); no bloquean la primera entrega.
+14. **Sucursales exentas (legacy)**: las sucursales que **ya existen** de Fit Room y
+    Fussion no se cobran nunca; la exención es permanente. Las sucursales **nuevas** de
+    esos centros sí se cobran. Por eso la exención es por sucursal y no por centro:
+    columna `branches.billing_exempt BOOLEAN NOT NULL DEFAULT FALSE`, que la migración
+    marca solo en las sucursales actuales de esos dos centros. Es un dato, no un
+    filtro de UI: el backend rechaza con `409` cualquier pago que incluya una sucursal
+    exenta.
 15. **Sucursal con plan activo**: no se puede incluir en un pago nuevo del mismo plan.
     El componente la muestra deshabilitada ("ya activa") y el backend lo valida igual.
 16. **Solo `CENTER_ADMIN`** contrata y solo sobre sucursales de su centro (el centro
@@ -155,25 +170,60 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
     hace impersonando. Cada alta, cambio de estado y cobro se escribe en `audit_log`.
 17. **Montos** en enteros de la unidad menor (centavos) con código de moneda (`MXN`);
     nunca `FLOAT`. El backend recalcula el total y no confía en el del cliente.
-18. **Sucursal sin plan vigente: solo lectura** (decidido en la revisión). Aplica a una
-    sucursal en `PAST_DUE` agotado o `CANCELED`. El `CENTER_ADMIN` conserva acceso
-    completo para contratar. Hace falta un chequeo de escritura en el backend por
-    sucursal; si en la primera entrega resulta demasiado costoso, se acepta como
-    alternativa **desactivar los usuarios de esa sucursal** (`users.enabled = false`,
-    excepto el `CENTER_ADMIN`), que es más simple pero menos fino.
+18. **Sucursal sin plan vigente: el personal se queda sin acceso** (decidido en la
+    segunda ronda; reemplaza el "solo lectura" de la primera). Aplica a una sucursal
+    `CANCELED`: cobro fallido tras la gracia, cancelación o Prueba no convertida. Los
+    usuarios de esa sucursal no pueden iniciar sesión; el `CENTER_ADMIN` conserva su
+    acceso para contratar. Los datos no se tocan. Se implementa deshabilitando el
+    acceso de los usuarios de la sucursal y rehabilitándolo al pagar, que es más simple
+    que un modo de solo lectura.
 19. **Dispositivos**: los límites del plan (Prueba 1, Kluby Pro 4, Vitalicio 1 por
     sucursal) **se hacen cumplir**. Un dispositivo es la computadora o tableta desde
-    donde se abre el sistema; no es el lector de huella Digital Persona. Requiere una
-    funcionalidad nueva, [ST-019](../stories/ST-019-limite-de-dispositivos-por-sucursal.md).
+    donde se abre el sistema; no es el lector de huella Digital Persona. El límite es
+    **por sucursal**, y cuentan también el `CENTER_ADMIN` y el quiosco de asistencia.
+    Como el dispositivo es el navegador, el mismo navegador cuenta una sola vez aunque
+    entren varios usuarios. Requiere una funcionalidad nueva,
+    [ST-019](../stories/ST-019-limite-de-dispositivos-por-sucursal.md).
 20. **Precios en catálogo**: tabla `plan_prices` con vigencia y precio general, más
     precios especiales por centro. Cada `billing_payment_items.unit_amount` guarda el
     precio con el que se contrató, de modo que un cambio posterior no altera lo ya
-    cobrado. Si un aumento aplica a quienes ya contrataron queda en P-20.
+    cobrado. **Si un aumento aplica a quienes ya contrataron es configurable** en cada
+    cambio de precio (P-20): se respeta el precio contratado o se aplica desde la
+    siguiente renovación.
 21. **Vitalicio**: un centro puede tener varias sucursales con Vitalicio; cada una
     tiene su propio plan y su propio dispositivo (el límite es por sucursal).
 22. **Conciliación**: el backend no calcula las comisiones de Stripe. Lee la
     `BalanceTransaction` del cargo (`fee` y `fee_details`) y guarda la comisión real y
     el neto en `billing_payments`, con IVA o recargos internacionales incluidos.
+
+### Políticas de cobro (P-21, P-25)
+
+23. **Cobro mensual fallido**: 7 días de gracia en los que la sucursal opera normal
+    mientras Stripe reintenta. Si no se recupera, la sucursal pasa a `CANCELED` y su
+    personal se queda sin acceso (decisión 18).
+24. **Cancelación de Kluby Pro**: al final del periodo pagado, sin reembolso.
+25. **Reembolsos**: solo por error en Kluby Pro. Los de Vitalicio no tienen política
+    definida. En ambos casos son manuales: los hace un `SUPERADMIN` desde el panel de
+    Stripe. El backend escucha `charge.refunded` para registrar el reembolso y ajustar
+    el plan de la sucursal, porque si no la base no se entera.
+26. **Prorrateo**: una sola fecha de cobro por centro. Al agregar una sucursal a mitad
+    de mes, la parte proporcional **se cobra en ese momento** y la sucursal se activa
+    al pagar. Ese cobro paga su propia parte fija de MXN 3; se acepta a cambio de no
+    dejar operar una sucursal sin pagar.
+27. **Avisos por correo**: en la primera entrega los envía Stripe, sin costo extra:
+    el aviso 7 días antes de que termine la prueba (hay que activarlo en su
+    configuración), los avisos de pago fallido y las facturas. Stripe no envía avisos a
+    3 y 1 día. Esos, y cualquier correo propio, quedan para cuando se integre el envío
+    de correos, cuyo costo falta estimar. Stripe emite `customer.subscription.trial_will_end`
+    3 días antes del fin de la prueba, y sirve como disparador de ese correo.
+28. **Centro que no paga**: a los 30 días se le aplica **soft delete** a nivel centro
+    (`centers.deleted_at`). Todo lo que cuelga del centro queda oculto sin tener que
+    marcar tabla por tabla, y no se borra nada físicamente, en línea con ADR-0010. Los
+    registros de cobro de Kluby (`billing_*`) se conservan siempre. Si solo una
+    sucursal deja de pagar y el centro sigue activo, la sucursal queda sin acceso
+    (decisión 18) y no se aplica soft delete. Si en el futuro se purgan los datos
+    personales de los socios (lo favorece la ley de protección de datos), se decide
+    aparte.
 
 ## Opciones consideradas para la Prueba
 
@@ -304,40 +354,45 @@ para México* del equipo, recibida el 2026-12-03 durante la revisión del PR #10
 confirma (por ejemplo, que los reembolsos no devuelven la comisión) está marcado
 como por confirmar.
 
-## Decisiones de negocio y propuestas pendientes
+## Decisiones de negocio y temas abiertos
 
-Resueltas en la revisión del PR #10:
+Resueltas en la revisión del PR #10 (2026-12-03 y 2026-12-04):
 
 | Tema | Respuesta | Pregunta |
 | --- | --- | --- |
 | Precios con IVA | Los precios publicados incluyen IVA | P-20 |
 | Precios configurables | Hoy fijos y lineales, con capacidad de definirlos y de dar precio especial a un centro | P-20 |
+| Aumento de precio a quien ya contrató | Configurable en cada cambio de precio | P-20 |
 | Qué incluye Kluby Pro | Una sucursal por cada $500; el centro puede tener varias | P-18 |
-| Sucursal sin plan | Solo lectura (alternativa: desactivar usuarios) | P-18 |
-| Límite de dispositivos | Se hace cumplir; dispositivo = computadora o tableta | P-18, P-26 |
+| Sucursal sin plan | El personal se queda sin acceso; el `CENTER_ADMIN` conserva el suyo | P-18, P-21 |
+| Cobro mensual fallido | 7 días de gracia con operación normal | P-21 |
+| Cancelación | Al final del periodo pagado | P-21 |
+| Reembolsos de Kluby Pro | Solo por error, manuales | P-21 |
+| Prorrateo | Una fecha de cobro por centro; la parte proporcional se cobra al momento | P-21 |
+| Sucursales exentas | Las actuales de Fit Room y Fussion, permanente; sus sucursales nuevas pagan | P-22 |
+| Prueba | Con tarjeta; una vez por centro y para una sucursal; solo si el centro no paga otra; contratar otra la cierra y cobra ambas | P-22, P-25 |
+| Avisos | Los de Stripe en la primera entrega; correos propios después | P-25 |
+| Texto "sin compromiso de pago" del sitio | Se ajusta | P-25 |
+| Centro que no paga | Soft delete del centro a los 30 días | P-25 |
+| Dispositivos | Por sucursal; cuentan el `CENTER_ADMIN` y el quiosco | P-26 |
 | Varios Vitalicio en un centro | Sí, cada sucursal con su dispositivo | P-18 |
-| Prueba | Con tarjeta desde el inicio (opción A) | P-25 |
 
-Abiertas, con propuesta del equipo técnico en
-[preguntas y respuestas](../preguntas-y-respuestas.md):
+Sin definir, sin bloquear la primera entrega:
 
-| Tema | Propuesta | Pregunta |
+| Tema | Estado | Pregunta |
 | --- | --- | --- |
-| Cobro mensual fallido | Gracia de 7 días y luego solo lectura; el `CENTER_ADMIN` conserva acceso para pagar | P-21 |
-| Cancelación de Kluby Pro | Al final del periodo pagado, sin reembolso | P-21 |
-| Reembolsos | Solo por error en Kluby Pro; ventana de N días en Vitalicio | P-21 |
-| Sucursal agregada a mitad de mes | Prorratear al ciclo común (una suscripción por centro) | P-21 |
-| Sucursal nueva | Nace sin plan; la Prueba es una por centro | P-22 |
-| Sucursales exentas | Solo Fit Room y Fussion, permanente, cambia solo un `SUPERADMIN`; las sucursales nuevas no son exentas | P-22 |
-| Mantenimiento de Vitalicio | Suscripción anual de $1,500 opcional; si no se paga, no se bloquea | P-24 |
-| Aumento de precios a quien ya contrató | Sin definir | P-20 |
-| Días de gracia y avisos de la Prueba, retención de datos, texto del sitio | Sin definir | P-25 |
-| Cómo se identifica un dispositivo y qué pasa al exceder el límite | Propuesta en ST-019 | P-26 |
+| Mantenimiento de Vitalicio | Incluye soporte y actualizaciones y cubre un año sin cobrar atrasos; falta el alcance (centro o sucursal) y si se renueva solo | P-24 |
+| Reembolsos de Vitalicio | Manuales; sin política | P-21 |
+| Versión fija de Vitalicio | Cómo se mantiene (rama aparte u ocultar funciones) | P-27 |
+| Integración de correos propios y su costo | Para avisos a 3 y 1 día y otros | P-25 |
+| Prueba para sucursales nuevas de un centro que ya paga, y validación contra abuso | Fase 2 | P-22 |
+| Validar dispositivos en todos los endpoints y liberación más sencilla | Fase 2 | P-26 |
 
 ## Consecuencias
 
 - Reemplaza la regla 2 de ADR-0009 ("los centros se crean sin plan") para los centros
-  nuevos. Una sucursal sin plan vigente queda en solo lectura (decisión 18, P-18).
+  nuevos. Una sucursal sin plan vigente se queda sin acceso para su personal
+  (decisión 18).
 - Los límites de dispositivos exigen una funcionalidad nueva que hoy no existe
   ([ST-019](../stories/ST-019-limite-de-dispositivos-por-sucursal.md)).
 - Dependencia externa con webhooks públicos que requieren verificación de firma y un
@@ -350,9 +405,11 @@ Abiertas, con propuesta del equipo técnico en
   Kluby por sus propias comisiones.
 - Cada disputa de tarjeta cuesta MXN 150 aunque se gane; conviene responderlas con
   evidencia y vigilar la tasa de disputas.
-- El prorrateo de Pro al agregar sucursales a mitad de mes se propone como una sola
-  suscripción por centro; si el negocio prefiere un ciclo por sucursal, cambia la
-  decisión 5 (P-21).
+- Una sola suscripción por centro implica que el prorrateo se cobra aparte al agregar
+  una sucursal a mitad de mes (decisión 26) y que la Prueba solo se ofrece mientras el
+  centro no paga otra sucursal (decisión 11).
+- El soft delete de un centro (decisión 28) exige que las consultas filtren por
+  `centers.deleted_at` en el mismo punto donde hoy se resuelve el centro del token.
 
 ## Alternativas consideradas
 
@@ -368,8 +425,7 @@ Abiertas, con propuesta del equipo técnico en
 
 ## Preguntas abiertas
 
-Con propuesta pendiente de confirmación: P-21 (cobro fallido, cancelación, reembolsos
-y prorrateo), P-22 (sucursales nuevas y exentas), P-24 (mantenimiento de Vitalicio) y
-P-26 (dispositivos). Parcialmente abiertas: P-20 (aumento de precios a quien ya
-contrató) y P-25 (gracia, avisos, retención y texto del sitio). Resueltas: P-18, P-19
-y P-23. Ver [preguntas y respuestas](../preguntas-y-respuestas.md).
+Sin definir y sin bloquear la primera entrega: P-24 (mantenimiento de Vitalicio) y P-27
+(versión fija de Vitalicio). Quedan para una fase 2 los puntos marcados así en P-22,
+P-25 y P-26. Resueltas: P-18 a P-23, P-25 y P-26. Ver
+[preguntas y respuestas](../preguntas-y-respuestas.md).

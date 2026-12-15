@@ -212,12 +212,12 @@ stateDiagram-v2
     TRIAL --> PAST_DUE: Falla el primer cobro
     ACTIVE --> PAST_DUE: Falla un cobro mensual
     PAST_DUE --> ACTIVE: Cobro recuperado
-    PAST_DUE --> CANCELED: Se agotan los reintentos
+    PAST_DUE --> CANCELED: Pasan 7 días sin recuperar el cobro
     ACTIVE --> CANCELED: El admin cancela Kluby Pro
     CANCELED --> [*]
 ```
 
-`CANCELED` deja la sucursal **sin plan vigente**: queda en solo lectura (P-18) y el
+`CANCELED` deja la sucursal **sin plan vigente**: su personal se queda sin acceso y el
 `CENTER_ADMIN` puede contratar de nuevo, lo que crea un `branch_plans` nuevo.
 
 ### 6.3 La Prueba (decidida: con tarjeta desde el inicio)
@@ -230,7 +230,7 @@ flowchart TB
     A0 --> A2["Termina el mes: Stripe cobra $500 MXN"]
     A2 --> A3{"¿Cobro exitoso?"}
     A3 -- "Sí" --> ACT["Sucursal en Kluby Pro (ACTIVE)"]
-    A3 -- "No" --> PD["PAST_DUE: reintentos de Stripe y luego solo lectura (P-21)"]
+    A3 -- "No" --> PD["PAST_DUE: 7 días de gracia, luego CANCELED sin acceso (P-21)"]
 ```
 
 Las alternativas sin tarjeta (B1 y B2) se descartaron; quedan en ADR-0016 como

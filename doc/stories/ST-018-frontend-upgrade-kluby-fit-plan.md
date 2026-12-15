@@ -50,13 +50,16 @@ planes.
       cobra Kluby Pro ($500 MXN por sucursal). La tarjeta se confirma con el
       `client_secret` del `pending_setup_intent` que devuelve el backend
       (`confirmCardSetup`).
-- [ ] *(Propuesta P-22)* Durante una Prueba activa, Kluby Pro para otra sucursal
-      aparece deshabilitado, con la opción "terminar la Prueba ahora" y un aviso de
-      que se cobrarán ambas sucursales en ese momento.
+- [ ] La Prueba solo aparece si el centro no la ha usado y no paga ninguna sucursal.
+- [ ] Contratar otra sucursal durante la Prueba muestra, antes de confirmar, un aviso
+      de que la Prueba se cerrará y se cobrarán ambas sucursales en ese momento (P-22).
+- [ ] Al agregar una sucursal a mitad de mes, el resumen muestra el monto
+      proporcional que se cobra ahora y la fecha común de cobro del centro (P-21).
 - [ ] Los precios que muestra el componente salen del backend (catálogo de precios),
       no están escritos en el frontend.
-- [ ] Una sucursal sin plan vigente se ve en solo lectura; el `CENTER_ADMIN` ve un
-      aviso y entra directamente al componente de pago.
+- [ ] El personal de una sucursal sin plan vigente ve, al intentar entrar, un mensaje
+      de que la sucursal no tiene plan y debe contactar al administrador del centro.
+      El `CENTER_ADMIN` ve un aviso y entra directamente al componente de pago.
 
 ## Notas técnicas
 

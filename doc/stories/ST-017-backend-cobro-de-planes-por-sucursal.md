@@ -29,7 +29,8 @@ cada una.
       compuesta `(branch_id, center_id)` donde aplique. `id` BIGINT, UUID externo
       en `billing_payments`; montos en enteros de unidad menor + `currency`.
 - [ ] Migración agrega `branches.billing_exempt BOOLEAN NOT NULL DEFAULT FALSE` y
-      marca como exentas las sucursales de los dos gimnasios actuales.
+      marca como exentas solo las sucursales que ya existen de Fit Room y Fussion. Las
+      sucursales nuevas de esos centros nacen sin exención y se cobran.
 - [ ] `POST` de pago recibe plan, lista de `branch_uuid`, `PaymentMethod` id de Stripe y
       cabecera `Idempotency-Key` (se reenvía a Stripe). Responde con el pago en `PENDING`.
 - [ ] Un reintento con la misma `Idempotency-Key` devuelve el pago original y no
@@ -68,33 +69,44 @@ cada una.
       `ACTIVE` con `invoice.paid`. Si el cobro falla, entra el flujo de cobro fallido.
   - Al recibir `customer.subscription.deleted`, el backend cancela el
     `pending_setup_intent` si sigue abierto.
-  - *(Propuesta P-22)* Mientras haya una Prueba activa, contratar Kluby Pro para otra
-    sucursal responde `409`, salvo que el admin pida terminar la Prueba antes
-    (`trial_end: now`). Contratar Vitalicio sí se permite.
-  - La Prueba se ofrece una sola vez por centro, para una sucursal (propuesta de
-    P-22); un segundo intento responde `409`.
-  - Aviso al `CENTER_ADMIN` antes del primer cobro (días por definir en P-25).
+  - La Prueba se ofrece **una sola vez por centro**, para una sucursal, y **solo si el
+    centro no paga ninguna sucursal**. Cualquier otro intento responde `409`.
+  - Contratar cualquier plan para otra sucursal durante la Prueba la cierra
+    (`trial_end: now`) y se cobran ambas sucursales en ese momento (P-22, T2).
+  - El aviso de 7 días antes del fin de la prueba lo envía Stripe; se activa en su
+    configuración (P-25).
 - [ ] Los precios salen del catálogo `plan_prices`, no del código: $500 MXN (Pro) y
       $8,300 MXN (Vitalicio) como precio general, con vigencia y con la posibilidad de
       un precio especial por centro (P-20). El backend valida el monto contra el
       catálogo y guarda en `billing_payment_items.unit_amount` el precio contratado.
       Los montos incluyen IVA (confirmado); el desglose es informativo.
+- [ ] Cada cambio de precio indica si aplica a quienes ya contrataron
+      (`plan_prices.applies_to_existing`). Si no aplica, la renovación usa el precio
+      contratado; si aplica, el nuevo precio entra en la siguiente renovación (P-20).
 - [ ] Un `SUPERADMIN` puede crear y cambiar precios del catálogo, con registro en
       `audit_log`.
-- [ ] Una sucursal nueva nace sin plan vigente (propuesta de P-22).
+- [ ] Una sucursal nueva nace sin plan vigente (P-22).
 - [ ] Solo un `SUPERADMIN` cambia `branches.billing_exempt`, con registro en
       `audit_log`.
-- [ ] *(Propuesta P-24)* Mantenimiento anual opcional de Vitalicio ($1,500 MXN):
-      suscripción anual de Stripe; `maintenance_ends_at` indica la vigencia. Si
-      vence, la sucursal sigue operando.
-- [ ] **Sucursal sin plan vigente: solo lectura** (decidido en P-18). Toda escritura
-      sobre datos de esa sucursal responde `403` con un mensaje claro; el
-      `CENTER_ADMIN` conserva acceso completo. Alternativa aceptada para la primera
-      entrega: desactivar los usuarios de la sucursal, excepto el `CENTER_ADMIN`.
-- [ ] *(Propuesta P-21)* Cobro mensual fallido: 7 días de gracia con reintentos de
-      Stripe y luego solo lectura; el `CENTER_ADMIN` conserva acceso.
-      Cancelación al final del periodo pagado. Reembolsos solo por un `SUPERADMIN`,
-      con registro en `audit_log`.
+- [ ] *(Por definir en P-24, fuera de la primera entrega)* Mantenimiento de Vitalicio
+      ($1,500 MXN): cubre soporte y actualizaciones por un año a partir del pago, sin
+      cobrar años atrasados. Si vence, la sucursal sigue operando.
+- [ ] **Sucursal sin plan vigente (`CANCELED`): su personal se queda sin acceso**
+      (decisión 18). El login de sus usuarios responde `403` con un mensaje claro; el
+      `CENTER_ADMIN` conserva acceso completo para pagar. Al contratar de nuevo, el
+      acceso vuelve. Los datos no se tocan.
+- [ ] **Cobro mensual fallido** (P-21): 7 días de gracia con operación normal mientras
+      Stripe reintenta; después, la sucursal pasa a `CANCELED`.
+- [ ] **Cancelación** de Kluby Pro al final del periodo pagado, sin reembolso.
+- [ ] **Reembolsos manuales**: los hace un `SUPERADMIN` desde el panel de Stripe. El
+      backend escucha `charge.refunded`, registra el reembolso en `audit_log` y ajusta
+      el plan de la sucursal.
+- [ ] **Prorrateo**: una sola fecha de cobro por centro. Al agregar una sucursal a
+      mitad de mes, la parte proporcional se cobra en ese momento y la sucursal se
+      activa al pagar.
+- [ ] **Centro que no paga**: a los 30 días se le aplica soft delete
+      (`centers.deleted_at`). La resolución del centro del token rechaza centros con
+      `deleted_at`. Los registros `billing_*` se conservan.
 - [ ] Soporta 3D Secure (`requires_action`) en el pago inicial.
 - [ ] Tras `SUCCEEDED`, el backend lee la `BalanceTransaction` del cargo y guarda la
       comisión real (`stripe_fee`) y el neto (`net_amount`); no calcula comisiones.
@@ -117,7 +129,6 @@ cada una.
 - Las sucursales exentas deben quedar documentadas como excepción en el esquema
   (comentario en la columna), no solo en esta story.
 - Pasarela decidida en [ADR-0016](../adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md):
-  Stripe. Los criterios marcados como propuesta (P-21, P-22, P-24) esperan la
-  confirmación de negocio; se puede avanzar con Stripe en modo de prueba. Quedaron
-  resueltas P-18 (qué incluye cada plan, solo lectura sin plan), P-20 (IVA incluido,
-  precios configurables), P-23 (sin CFDI) y P-25 (Prueba con tarjeta).
+  Stripe. Están resueltas P-18 a P-23, P-25 y P-26. El mantenimiento de Vitalicio
+  (P-24) queda fuera de la primera entrega. Se puede avanzar con Stripe en modo de
+  prueba.
