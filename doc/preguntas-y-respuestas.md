@@ -494,7 +494,7 @@ dirección del gimnasio cada día y notaría mal al día siguiente.
 
 ---
 
-> **Cómo leer P-18 a P-27.** Son las preguntas del cobro de planes Kluby Fit
+> **Cómo leer P-18 a P-29.** Son las preguntas del cobro de planes Kluby Fit
 > ([ADR-0016](./adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md)). Cada una
 > trae la **propuesta del equipo técnico** y, aparte, las **preguntas para negocio**:
 > quien defina el modelo comercial debe responderlas antes de implementar. Ninguna
@@ -726,6 +726,51 @@ corren el mismo código, así que una sucursal con Vitalicio recibiría las mism
 actualizaciones que una con Kluby Pro. Negocio propone evaluar si se deja una rama
 aparte, cómo se manejan las versiones o si se ocultan las funciones nuevas más
 llamativas. No bloquea la primera entrega del cobro.
+
+---
+
+### P-28 — ¿Puede operar una sucursal nueva antes de contratar un plan?
+
+**Estado**: ☐ **abierta, con propuesta** — ADR-0016, [ticket 8](https://app.clickup.com/t/17tjnm39v0y).
+
+Una sucursal nueva **nace sin plan vigente**, y una sucursal sin plan deja a su personal
+**sin acceso** (decisión 18). Eso incluye a la primera sucursal de un centro recién
+creado: su personal no podría iniciar sesión hasta que el `CENTER_ADMIN` inicie la
+Prueba o contrate un plan.
+
+| Opción | Qué ocurre |
+| --- | --- |
+| **S1. Sin acceso hasta contratar** | Tal como está decidido. El `CENTER_ADMIN` entra y el onboarding lo lleva a iniciar la Prueba (gratis) o a contratar. |
+| **S2. Periodo de cortesía** | La sucursal nueva opera N días sin plan, y después pasa a `CANCELED`. |
+| **S3. Prueba automática en la primera sucursal** | La primera sucursal de un centro nuevo inicia la Prueba sola. Contradice que la Prueba pide tarjeta desde el inicio. |
+
+*Propuesta*: **S1**, con el onboarding del `CENTER_ADMIN` (ticket
+[17tjnm32gtw](https://app.clickup.com/t/17tjnm32gtw)) guiándolo directo a la Prueba. Es lo que ya está
+decidido y no abre una excepción.
+
+**Pregunta para negocio**: ¿es aceptable que el personal de una sucursal nueva no pueda
+entrar hasta que el `CENTER_ADMIN` inicie la Prueba o contrate?
+
+---
+
+### P-29 — ¿Cuándo se considera que un centro no paga?
+
+**Estado**: ☐ **abierta, con propuesta** — ADR-0016 decisión 28, [ticket 14](https://app.clickup.com/t/17tjnm39v14).
+
+A los 30 días de no pagar, el centro recibe soft delete (`centers.deleted_at`). Falta
+definir desde cuándo se cuentan esos 30 días.
+
+*Propuesta*: un centro recibe soft delete cuando **todas sus sucursales** llevan
+**30 días seguidos** sin plan vigente (`CANCELED`), contados desde el último momento en
+que tuvo alguno. Los centros exentos nunca. Un centro que **nunca** contrató ni inició la
+Prueba cuenta los 30 días desde su creación. Si solo una sucursal deja de pagar y el
+centro sigue activo, la sucursal queda sin acceso pero **no** se elimina el centro.
+
+**Preguntas para negocio**:
+
+1. ¿Es correcta la regla de "todas las sucursales sin plan 30 días seguidos"?
+2. ¿Un centro que nunca contrató se elimina también a los 30 días de su creación?
+3. ¿Se avisa al `CENTER_ADMIN` antes de eliminar? Propuesta: sí, con aviso en el sistema.
 
 ---
 

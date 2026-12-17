@@ -8,6 +8,9 @@ depende_de:
   - ST-017
 adrs:
   - ADR-0016
+tickets:
+  - 17tjnm39v0z
+  - 17tjnm39v12
 ---
 
 # ST-019 — Límite de dispositivos por sucursal según el plan
@@ -82,6 +85,15 @@ modelo de dispositivos. Las reglas quedaron cerradas en
       cupo, dispositivo de otra sucursal, mismo navegador con dos usuarios (un cupo),
       `CENTER_ADMIN` sin cupo en una sucursal, y que un `CENTER_ADMIN` de otro centro
       no pueda ver ni revocar.
+
+## Tickets de ClickUp
+
+Epic: [`17tjnm330eu`](https://app.clickup.com/t/17tjnm330eu). Cada ticket es una subtarea del epic y trae el panorama completo de la iniciativa.
+
+| Ticket | Depende de |
+| --- | --- |
+| [ST-019 — Límite de dispositivos por sucursal (backend)](https://app.clickup.com/t/17tjnm39v0z) | [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r) |
+| [ST-019 — Vista de dispositivos y mensajes de límite](https://app.clickup.com/t/17tjnm39v12) | [ST-019 — Límite de dispositivos por sucursal (backend)](https://app.clickup.com/t/17tjnm39v0z) |
 
 ## Notas técnicas
 
