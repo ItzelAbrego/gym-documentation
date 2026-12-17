@@ -10,6 +10,15 @@ depende_de:
 adrs:
   - ADR-0016
   - ADR-0010
+tickets:
+  - 17tjnm39v0r
+  - 17tjnm39v0t
+  - 17tjnm39v0u
+  - 17tjnm39v0v
+  - 17tjnm39v0w
+  - 17tjnm39v0x
+  - 17tjnm39v0y
+  - 17tjnm39v14
 ---
 
 # ST-017 — Backend de cobro de planes Kluby Fit por sucursal
@@ -122,6 +131,21 @@ cada una.
       Stripe (`stripe-java`) es la única.
 - [ ] Tests: idempotencia, firma de webhook inválida, webhook duplicado, sucursal
       exenta, sucursal de otro centro, pago atómico, y que no se loguee el token.
+
+## Tickets de ClickUp
+
+Epic: [`17tjnm330eu`](https://app.clickup.com/t/17tjnm330eu). Cada ticket es una subtarea del epic y trae el panorama completo de la iniciativa.
+
+| Ticket | Depende de |
+| --- | --- |
+| [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r) | — |
+| [ST-017 — Integración con Stripe: PaymentGateway, Customer y webhook](https://app.clickup.com/t/17tjnm39v0t) | [Pagos — Cuenta de Stripe y configuración del entorno](https://app.clickup.com/t/17tjnm39v0q), [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r) |
+| [ST-017 — Catálogo de precios configurable](https://app.clickup.com/t/17tjnm39v0u) | [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r) |
+| [ST-017 — Pago de Vitalicio por sucursal](https://app.clickup.com/t/17tjnm39v0v) | [ST-017 — Integración con Stripe: PaymentGateway, Customer y webhook](https://app.clickup.com/t/17tjnm39v0t), [ST-017 — Catálogo de precios configurable](https://app.clickup.com/t/17tjnm39v0u) |
+| [ST-017 — Kluby Pro: suscripción por centro con un ítem por sucursal](https://app.clickup.com/t/17tjnm39v0w) | [ST-017 — Integración con Stripe: PaymentGateway, Customer y webhook](https://app.clickup.com/t/17tjnm39v0t), [ST-017 — Catálogo de precios configurable](https://app.clickup.com/t/17tjnm39v0u) |
+| [ST-017 — Prueba gratuita de 1 mes con tarjeta](https://app.clickup.com/t/17tjnm39v0x) | [ST-017 — Kluby Pro: suscripción por centro con un ítem por sucursal](https://app.clickup.com/t/17tjnm39v0w) |
+| [ST-017 — Políticas de cobro: gracia, sucursal sin plan, cancelación y reembolsos](https://app.clickup.com/t/17tjnm39v0y) | [ST-017 — Kluby Pro: suscripción por centro con un ítem por sucursal](https://app.clickup.com/t/17tjnm39v0w) |
+| [ST-017 — Centro que no paga: soft delete a los 30 días (segunda tanda)](https://app.clickup.com/t/17tjnm39v14) | [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r), [ST-017 — Políticas de cobro: gracia, sucursal sin plan, cancelación y reembolsos](https://app.clickup.com/t/17tjnm39v0y) |
 
 ## Notas técnicas
 

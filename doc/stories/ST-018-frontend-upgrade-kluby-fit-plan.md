@@ -8,6 +8,9 @@ depende_de:
   - ST-017
 adrs:
   - ADR-0016
+tickets:
+  - 17tjnm39v10
+  - 17tjnm39v11
 ---
 
 # ST-018 — Componente Upgrade Kluby Fit Plan en el frontend
@@ -60,6 +63,15 @@ planes.
 - [ ] El personal de una sucursal sin plan vigente ve, al intentar entrar, un mensaje
       de que la sucursal no tiene plan y debe contactar al administrador del centro.
       El `CENTER_ADMIN` ve un aviso y entra directamente al componente de pago.
+
+## Tickets de ClickUp
+
+Epic: [`17tjnm330eu`](https://app.clickup.com/t/17tjnm330eu). Cada ticket es una subtarea del epic y trae el panorama completo de la iniciativa.
+
+| Ticket | Depende de |
+| --- | --- |
+| [ST-018 — Componente Upgrade Kluby Fit Plan](https://app.clickup.com/t/17tjnm39v10) | [ST-017 — Pago de Vitalicio por sucursal](https://app.clickup.com/t/17tjnm39v0v) |
+| [ST-018 — Prueba, Kluby Pro y prorrateo en el componente de pago](https://app.clickup.com/t/17tjnm39v11) | [ST-017 — Prueba gratuita de 1 mes con tarjeta](https://app.clickup.com/t/17tjnm39v0x), [ST-018 — Componente Upgrade Kluby Fit Plan](https://app.clickup.com/t/17tjnm39v10) |
 
 ## Notas técnicas
 

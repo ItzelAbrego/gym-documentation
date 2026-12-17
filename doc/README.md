@@ -52,7 +52,7 @@ confundible más cercano de cada entrada.
 | [ADR-0013](adr/ADR-0013-instancia-saas-nueva-en-lugar-de-conversion-en-sitio.md) | Instancia SaaS nueva en lugar de convertir las instalaciones existentes | Aceptada |
 | [ADR-0014](adr/ADR-0014-marca-por-centro-y-bucket-unico.md) | La marca es atributo del centro; un solo bucket con prefijo por centro | Aceptada |
 | [ADR-0015](adr/ADR-0015-migrador-desde-dump-congelado-restaurable-y-verificado.md) | Migrador en Python desde dump congelado, restaurable y verificado | Aceptada |
-| [ADR-0016](adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md) | Cobro de planes Kluby Fit por sucursal con Stripe | Propuesta — pasarela decidida; retoma lo que ADR-0009 difirió |
+| [ADR-0016](adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md) | Cobro de planes Kluby Fit por sucursal con Stripe | Aceptada (2026-12-17); retoma lo que ADR-0009 difirió |
 
 ## Índice de stories
 
@@ -88,7 +88,33 @@ La columna **Estado** usa `pendiente` (sin código), `parcial`, `implementada` y
 2. **Superadmin**: ST-006 → ST-011 → ST-007 → ST-008 → ST-009
 3. **Adaptación funcional**: ST-012
 4. **Migración** (fase posterior, con datos reales): ST-014
-5. **Planes y cobro** (ADR-0016 en propuesta; solo P-24 y P-27 sin definir, sin bloquear): ST-017 → ST-018 → ST-019
+5. **Planes y cobro** (ADR-0016 aceptada; ver los [tickets](#cobro-de-planes-kluby-fit-tickets)): ST-017 → ST-018 → ST-019
+
+## Cobro de planes Kluby Fit: tickets
+
+Epic en ClickUp: [Pasarela de pago — Upgrade Kluby Fit Plan](https://app.clickup.com/t/17tjnm330eu) (`17tjnm330eu`). Decisión en
+[ADR-0016](adr/ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md); historias
+[ST-017](stories/ST-017-backend-cobro-de-planes-por-sucursal.md),
+[ST-018](stories/ST-018-frontend-upgrade-kluby-fit-plan.md) y
+[ST-019](stories/ST-019-limite-de-dispositivos-por-sucursal.md). La columna "Depende de"
+usa el número de ticket de la tabla; en ClickUp las dependencias están registradas.
+
+| Fase | Ticket | Depende de |
+| --- | --- | --- |
+| Cimientos (arrancan ya) | [Pagos — Cuenta de Stripe y configuración del entorno](https://app.clickup.com/t/17tjnm39v0q) | — |
+| Cimientos (arrancan ya) | [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r) | — |
+| Cimientos (arrancan ya) | [Pagos — Ajustar «sin compromiso de pago» y alinear el nombre del plan](https://app.clickup.com/t/17tjnm39v13) | — |
+| Integración y precios | [ST-017 — Integración con Stripe: PaymentGateway, Customer y webhook](https://app.clickup.com/t/17tjnm39v0t) | 1, 2 |
+| Integración y precios | [ST-017 — Catálogo de precios configurable](https://app.clickup.com/t/17tjnm39v0u) | 2 |
+| Cobros | [ST-017 — Pago de Vitalicio por sucursal](https://app.clickup.com/t/17tjnm39v0v) | 3, 4 |
+| Cobros | [ST-017 — Kluby Pro: suscripción por centro con un ítem por sucursal](https://app.clickup.com/t/17tjnm39v0w) | 3, 4 |
+| Cobros | [ST-017 — Prueba gratuita de 1 mes con tarjeta](https://app.clickup.com/t/17tjnm39v0x) | 6 |
+| Cobros | [ST-017 — Políticas de cobro: gracia, sucursal sin plan, cancelación y reembolsos](https://app.clickup.com/t/17tjnm39v0y) | 6 |
+| Pantallas de pago | [ST-018 — Componente Upgrade Kluby Fit Plan](https://app.clickup.com/t/17tjnm39v10) | 5 |
+| Pantallas de pago | [ST-018 — Prueba, Kluby Pro y prorrateo en el componente de pago](https://app.clickup.com/t/17tjnm39v11) | 7, 10 |
+| Dispositivos (en paralelo, independiente del cobro) | [ST-019 — Límite de dispositivos por sucursal (backend)](https://app.clickup.com/t/17tjnm39v0z) | 2 |
+| Dispositivos (en paralelo, independiente del cobro) | [ST-019 — Vista de dispositivos y mensajes de límite](https://app.clickup.com/t/17tjnm39v12) | 9 |
+| Segunda tanda (no bloquea la primera entrega) | [ST-017 — Centro que no paga: soft delete a los 30 días (segunda tanda)](https://app.clickup.com/t/17tjnm39v14) | 2, 8 |
 
 ## Estado del código (2026-12-01)
 

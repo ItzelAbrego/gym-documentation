@@ -2,14 +2,15 @@
 id: ADR-0016
 tipo: adr
 titulo: Cobro de planes Kluby Fit por sucursal con Stripe
-estado: propuesta
+estado: aceptada
 fecha: 2026-12-02
 actualizado: 2026-12-04
+aceptada: 2026-12-17
 ---
 
 # ADR-0016: Cobro de planes Kluby Fit por sucursal con Stripe
 
-**Estado**: Propuesta · **Fecha**: 2026-12-02 · **Actualizado**: 2026-12-04 (segunda ronda de la revisión del PR #10) · **Ticket**: ClickUp 17tjnm330eu
+**Estado**: Aceptada (2026-12-17) · **Fecha**: 2026-12-02 · **Actualizado**: 2026-12-04 (segunda ronda de la revisión del PR #10) · **Ticket**: ClickUp 17tjnm330eu
 (*Pasarela de pago — Upgrade Kluby Fit Plan*)
 
 La **pasarela está decidida: Stripe** (México, MXN). En las dos rondas de revisión del
@@ -17,8 +18,9 @@ PR #10, negocio cerró los precios (con IVA y configurables), la Prueba, el cobr
 fallido, la cancelación, los reembolsos de Kluby Pro, el prorrateo, las sucursales
 exentas, los dispositivos y la retención de datos. Quedan sin definir, y no bloquean la
 primera entrega, el detalle del mantenimiento de Vitalicio (P-24), cómo se mantiene su
-versión fija (P-27) y los reembolsos de Vitalicio, que serán manuales. El ADR sigue en
-*Propuesta* hasta que el equipo lo apruebe.
+versión fija (P-27) y los reembolsos de Vitalicio, que serán manuales. **Aprobado en
+la revisión del PR #10** y aceptado el 2026-12-17. La implementación está planeada en
+los tickets de ClickUp de la sección [Tickets de implementación](#tickets-de-implementación).
 
 ## Contexto
 
@@ -174,9 +176,11 @@ como están. Ver [plan Kluby Fit](../glossary.md) en el glosario.
     segunda ronda; reemplaza el "solo lectura" de la primera). Aplica a una sucursal
     `CANCELED`: cobro fallido tras la gracia, cancelación o Prueba no convertida. Los
     usuarios de esa sucursal no pueden iniciar sesión; el `CENTER_ADMIN` conserva su
-    acceso para contratar. Los datos no se tocan. Se implementa deshabilitando el
-    acceso de los usuarios de la sucursal y rehabilitándolo al pagar, que es más simple
-    que un modo de solo lectura.
+    acceso para contratar. Los datos no se tocan. **Se implementa validando el estado
+    del plan de la sucursal en el login, sin tocar `users.enabled`**: ese campo ya
+    significa "desactivado a mano por un administrador" (`USER_DISABLED`), y reusarlo
+    haría que al pagar se reactivara a usuarios que un administrador había desactivado a
+    propósito.
 19. **Dispositivos**: los límites del plan (Prueba 1, Kluby Pro 4, Vitalicio 1 por
     sucursal) **se hacen cumplir**. Un dispositivo es la computadora o tableta desde
     donde se abre el sistema; no es el lector de huella Digital Persona. El límite es
@@ -423,9 +427,37 @@ Sin definir, sin bloquear la primera entrega:
 - **Marcar los gimnasios legacy solo ocultándolos en UI**: se rompe con una llamada
   directa a la API. Descartada.
 
+## Tickets de implementación
+
+Epic en ClickUp: [Pasarela de pago — Upgrade Kluby Fit Plan](https://app.clickup.com/t/17tjnm330eu) (`17tjnm330eu`). Los 14
+tickets son subtareas suyas; las dependencias están registradas también en ClickUp.
+El ticket 3 (integración con Stripe) es el cuello de botella del backend.
+
+| # | Ticket | Depende de |
+| --- | --- | --- |
+| 1 | [Pagos — Cuenta de Stripe y configuración del entorno](https://app.clickup.com/t/17tjnm39v0q) | — |
+| 2 | [ST-017 — Modelo de datos de planes y cobros](https://app.clickup.com/t/17tjnm39v0r) | — |
+| 3 | [ST-017 — Integración con Stripe: PaymentGateway, Customer y webhook](https://app.clickup.com/t/17tjnm39v0t) | 1, 2 |
+| 4 | [ST-017 — Catálogo de precios configurable](https://app.clickup.com/t/17tjnm39v0u) | 2 |
+| 5 | [ST-017 — Pago de Vitalicio por sucursal](https://app.clickup.com/t/17tjnm39v0v) | 3, 4 |
+| 6 | [ST-017 — Kluby Pro: suscripción por centro con un ítem por sucursal](https://app.clickup.com/t/17tjnm39v0w) | 3, 4 |
+| 7 | [ST-017 — Prueba gratuita de 1 mes con tarjeta](https://app.clickup.com/t/17tjnm39v0x) | 6 |
+| 8 | [ST-017 — Políticas de cobro: gracia, sucursal sin plan, cancelación y reembolsos](https://app.clickup.com/t/17tjnm39v0y) | 6 |
+| 9 | [ST-019 — Límite de dispositivos por sucursal (backend)](https://app.clickup.com/t/17tjnm39v0z) | 2 |
+| 10 | [ST-018 — Componente Upgrade Kluby Fit Plan](https://app.clickup.com/t/17tjnm39v10) | 5 |
+| 11 | [ST-018 — Prueba, Kluby Pro y prorrateo en el componente de pago](https://app.clickup.com/t/17tjnm39v11) | 7, 10 |
+| 12 | [ST-019 — Vista de dispositivos y mensajes de límite](https://app.clickup.com/t/17tjnm39v12) | 9 |
+| 13 | [Pagos — Ajustar «sin compromiso de pago» y alinear el nombre del plan](https://app.clickup.com/t/17tjnm39v13) | — |
+| 14 | [ST-017 — Centro que no paga: soft delete a los 30 días (segunda tanda)](https://app.clickup.com/t/17tjnm39v14) | 2, 8 |
+
+El ticket 14 se apoya en dos tickets que ya existían:
+[17tjnm36rkw](https://app.clickup.com/t/17tjnm36rkw) (rechazar tokens de un centro desactivado) y
+[17tjnm36rkx](https://app.clickup.com/t/17tjnm36rkx) (investigación de jobs programados).
+
 ## Preguntas abiertas
 
-Sin definir y sin bloquear la primera entrega: P-24 (mantenimiento de Vitalicio) y P-27
-(versión fija de Vitalicio). Quedan para una fase 2 los puntos marcados así en P-22,
-P-25 y P-26. Resueltas: P-18 a P-23, P-25 y P-26. Ver
+Sin definir y sin bloquear la primera entrega: P-24 (mantenimiento de Vitalicio), P-27
+(versión fija de Vitalicio), P-28 (si una sucursal nueva puede operar antes de contratar)
+y P-29 (cuándo se considera que un centro no paga). Quedan para una fase 2 los puntos
+marcados así en P-22, P-25 y P-26. Resueltas: P-18 a P-23, P-25 y P-26. Ver
 [preguntas y respuestas](../preguntas-y-respuestas.md).
