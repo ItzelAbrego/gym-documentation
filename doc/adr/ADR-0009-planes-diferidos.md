@@ -1,6 +1,6 @@
 # ADR-0009: Planes de funcionalidades por centro diferidos
 
-**Estado**: Aceptada · **Fecha**: 2026-09-21
+**Estado**: Aceptada · **Fecha**: 2026-09-21 · **Retomada por** [ADR-0016](ADR-0016-cobro-de-planes-kluby-fit-por-sucursal.md) (propuesta)
 
 ## Contexto
 
